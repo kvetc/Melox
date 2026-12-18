@@ -1918,24 +1918,27 @@ fun MeloxApp(
                     val currentSearchAction = bottomSearchActions.values.firstOrNull {
                         useBottomSearch && it.owner == searchDestination && it.active.value
                     }
-                    val searchDestinationKey = searchDestination to navigationPresentationPage.takeIf { currentRoute == AppRoute.ROOT }
-                    var preparedSearchDestination by remember { mutableStateOf<Pair<String?, Int?>?>(null) }
-                    val destinationHasSearch = !showEqualizer && useBottomSearch && when (currentRoute) {
-                        AppRoute.ROOT -> navigationPresentationPage == SONGS_TAB_INDEX ||
-                            navigationPresentationPage == LIBRARY_TAB_INDEX && settings.librarySplitView &&
-                            libraryPagerSelection.selectedPage != LIBRARY_FOLDERS_TAB_INDEX
-                        AppRoute.ALBUMS, AppRoute.ARTISTS, AppRoute.PLAYLIST_DETAIL -> true
-                        AppRoute.FOLDER_DETAIL -> uiState.folders.any {
-                            it.key == selectedFolderKey && it.tracks.isNotEmpty()
-                        }
-                        AppRoute.INTERNAL_STORAGE -> internalStorageHierarchy.directories[
-                            internalStorageHierarchy.closestDirectoryKey(internalStoragePath)
-                        ]?.tracks?.isNotEmpty() == true
-                        else -> false
+                    val globalSearchLabel = stringResource(R.string.music_search_hint)
+                    val glassSearchPage = LocalGlassSearchPage.current
+                    val openGlobalSongSearch = {
+                        onNavigationTabSelected(SONGS_TAB_INDEX)
+                        songSearchVisible = true
+                        songSearchFocused = true
                     }
-                    if (currentSearchAction != null || !destinationHasSearch) {
-                        SideEffect { preparedSearchDestination = searchDestinationKey }
+                    val globalSearchAction = remember(searchDestination, globalSearchLabel, glassSearchPage) {
+                        BottomSearchAction(
+                            owner = searchDestination ?: AppRoute.ROOT,
+                            active = mutableStateOf(true),
+                            expanded = derivedStateOf {
+                                songSearchVisible || glassSearchPage?.transitionActive == true
+                            },
+                            searchOpen = derivedStateOf { songSearchVisible },
+                            label = mutableStateOf(globalSearchLabel),
+                            enabled = mutableStateOf(true),
+                            onClick = mutableStateOf(openGlobalSongSearch),
+                        )
                     }
+                    val effectiveSearchAction = currentSearchAction ?: globalSearchAction.takeIf { useBottomSearch }
                     val pageNavigationHideMotion = if (!showEqualizer && currentRoute == AppRoute.ROOT) null
                         else secondaryPageEnterMotion(settings.navigationTransitionStyle)
                     val sidebarSelection = selectedSidebarShortcut(desiredNavBackStack, sidebarRoutes)
@@ -1948,11 +1951,10 @@ fun MeloxApp(
                                     progress = playerTransition.progress,
                                 )
                             },
-                            bottomSearchAction = currentSearchAction,
-                            showBottomSearch = currentSearchAction != null ||
-                                (destinationHasSearch && preparedSearchDestination != searchDestinationKey),
-                            searchExpanded = currentSearchAction?.expanded?.value == true,
-                            searchOpen = currentSearchAction?.searchOpen?.value == true,
+                            bottomSearchAction = effectiveSearchAction,
+                            showBottomSearch = useBottomSearch,
+                            searchExpanded = effectiveSearchAction?.expanded?.value == true,
+                            searchOpen = effectiveSearchAction?.searchOpen?.value == true,
                             selectedTab = playerPagerState.selectedPage,
                             onTabSelected = onNavigationTabSelected,
                             sidebarShortcutItems = listOf(
