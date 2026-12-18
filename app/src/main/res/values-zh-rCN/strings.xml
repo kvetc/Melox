@@ -341,7 +341,7 @@
     <string name="settings_section_music_library">音乐库</string>
     <string name="settings_laboratory_title">实验室</string>
     <string name="settings_folder_playlists_title">使用文件夹作为歌单</string>
-    <string name="settings_folder_playlists_summary">将一级文件夹显示为歌单，并合并子文件夹中的歌曲</string>
+    <string name="settings_folder_playlists_summary">将每个包含歌曲的文件夹显示为只读歌单</string>
     <string name="settings_scan_local_music_title">扫描音乐</string>
     <string name="settings_music_statistics_title">音乐库</string>
     <string name="settings_scan_music_empty_summary">暂无歌曲</string>

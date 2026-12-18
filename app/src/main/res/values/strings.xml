@@ -355,7 +355,7 @@
     <string name="settings_section_music_library">Library</string>
     <string name="settings_laboratory_title">Laboratory</string>
     <string name="settings_folder_playlists_title">Use folders as playlists</string>
-    <string name="settings_folder_playlists_summary">Show first-level folders as playlists and merge songs from nested folders</string>
+    <string name="settings_folder_playlists_summary">Show each folder containing songs as a read-only playlist</string>
     <string name="settings_scan_local_music_title">Scan music</string>
     <string name="settings_music_statistics_title">Music library</string>
     <string name="settings_scan_music_empty_summary">No songs</string>
