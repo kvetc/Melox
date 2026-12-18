@@ -107,5 +107,7 @@ jobs:
         run: |
           upstream_version="${VERSION_NAME%%-custom.*}"
           gh release create "$GITHUB_REF_NAME" "$APK_PATH" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
             --title "Melox $VERSION_NAME" \
             --notes "基于 [Melox $upstream_version](https://github.com/Inefy-03/Melox/releases/tag/$upstream_version) 的个人微调版。源码对应提交：$GITHUB_SHA。"
