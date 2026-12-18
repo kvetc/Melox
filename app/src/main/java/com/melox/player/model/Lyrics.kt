@@ -307,6 +307,8 @@ private fun earlyLyricLineStarts(document: LyricsDocument): LongArray {
     return starts
 }
 
+internal const val LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS = 500L
+
 /** Resolve all active vocals once per boundary; display frames only perform a binary search. */
 private class LyricPlaybackTimeline(
     document: LyricsDocument,
@@ -328,6 +330,17 @@ private class LyricPlaybackTimeline(
     init {
         val hasAdvance = document.lines.indices.any { displayStarts[it] < document.lines[it].startTimeMs }
         val displayEnds = LongArray(document.lines.size) { document.lines[it].endTimeMs }
+        if (!document.isDuet) {
+            for (index in 0 until document.lines.lastIndex) {
+                val nextStart = document.lines[index + 1].startTimeMs
+                if (document.lines[index].endTimeMs <= nextStart) {
+                    displayEnds[index] = minOf(
+                        nextStart,
+                        displayEnds[index] + LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS,
+                    )
+                }
+            }
+        }
         if (hasAdvance) {
             document.lines.indices.filterNot { document.lines[it].isBackground }.zipWithNext { previous, next ->
                 val lastWord = document.lines[previous].words.lastOrNull()

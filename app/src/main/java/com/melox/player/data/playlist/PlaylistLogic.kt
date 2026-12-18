@@ -3,6 +3,7 @@ package com.melox.player.data.playlist
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
 import com.melox.player.data.library.albumGroupKey
+import com.melox.player.data.library.isFolderPlaylistId
 import com.melox.player.data.library.musicTrackComparator
 import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.MusicTrack
@@ -67,7 +68,8 @@ internal fun resolvePlaylistTracks(
         ResolvedPlaylistTrack(
             entry = entry,
             track = currentTrack ?: entry.trackSnapshot,
-            available = currentTrack != null && currentTrack.contentUri in readableContentUris,
+            available = currentTrack != null &&
+                (isFolderPlaylistId(playlist.id) || currentTrack.contentUri in readableContentUris),
         )
     }
 }

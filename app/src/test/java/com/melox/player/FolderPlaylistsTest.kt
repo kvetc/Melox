@@ -3,7 +3,7 @@ package com.melox.player
 import com.melox.player.data.library.FolderGroup
 import com.melox.player.data.library.buildFolderPlaylists
 import com.melox.player.data.library.isFolderPlaylistId
-import com.melox.player.data.library.topLevelMusicFolderPath
+import com.melox.player.data.playlist.resolvePlaylistTracks
 import com.melox.player.model.AppSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,23 +12,26 @@ import org.junit.Test
 
 class FolderPlaylistsTest {
     @Test
-    fun nestedSongsMergeIntoTheFirstDirectoryOnEachStorageVolume() {
-        assertEquals("/storage/emulated/0/Music", topLevelMusicFolderPath("/storage/emulated/0/Music/A/B"))
-        assertEquals("/storage/ABCD/Music", topLevelMusicFolderPath("/storage/ABCD/Music/A/B"))
-        assertEquals("/sdcard/Music", topLevelMusicFolderPath("/sdcard/Music/A"))
-        assertEquals("/storage/emulated/0", topLevelMusicFolderPath("/storage/emulated/0"))
-
+    fun everyDirectoryContainingSongsBecomesAnAvailableVirtualPlaylist() {
         val groups = listOf(
-            folder("/storage/emulated/0/Music/A", 1L),
-            folder("/storage/emulated/0/Music/B/C", 2L),
+            folder("/storage/emulated/0/Music/list1", 1L),
+            folder("/storage/emulated/0/Music/list2/nested", 2L),
             folder("/storage/emulated/0/Podcasts", 3L),
         )
         val playlists = buildFolderPlaylists(groups)
-        assertEquals(listOf("Music", "Podcasts"), playlists.map { it.name })
-        assertEquals(listOf(1L, 2L), playlists.first().entries.map { it.trackSnapshot.id })
+
+        assertEquals(listOf("list1", "nested", "Podcasts"), playlists.map { it.name })
+        assertFalse(playlists.any { it.name == "Music" })
         assertTrue(playlists.all { isFolderPlaylistId(it.id) })
-        assertEquals(2_000L, playlists.first().updatedAtEpochMillis)
+        assertEquals(listOf(1L), playlists[0].entries.map { it.trackSnapshot.id })
+        assertEquals(listOf(2L), playlists[1].entries.map { it.trackSnapshot.id })
+        assertEquals(1_000L, playlists[0].updatedAtEpochMillis)
         assertFalse(AppSettings().folderPlaylistsEnabled)
+
+        val libraryTracks = groups.flatMap(FolderGroup::tracks)
+        val resolved = playlists.flatMap { resolvePlaylistTracks(it, libraryTracks, emptySet()) }
+        assertEquals(3, resolved.size)
+        assertTrue(resolved.all { it.available })
     }
 
     private fun folder(path: String, id: Long): FolderGroup {

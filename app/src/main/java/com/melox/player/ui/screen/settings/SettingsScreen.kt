@@ -34,8 +34,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 fun SettingsScreen(
     defaultHomePage: DefaultHomePage,
-    folderPlaylistsEnabled: Boolean,
-    onFolderPlaylistsEnabledChange: (Boolean) -> Unit,
+    onOpenLaboratory: () -> Unit,
     trackCount: Int,
     onDefaultHomePageChange: (DefaultHomePage) -> Unit,
     onOpenThemeSettings: () -> Unit,
@@ -107,10 +106,6 @@ fun SettingsScreen(
                     title = stringResource(R.string.listening_statistics_title),
                     onClick = onOpenListeningStatistics,
                 )
-                LibraryMoreOptionsPreference(
-                    folderPlaylistsEnabled = folderPlaylistsEnabled,
-                    onFolderPlaylistsEnabledChange = onFolderPlaylistsEnabledChange,
-                )
             }
         }
         item(key = "playback_title") {
@@ -133,6 +128,10 @@ fun SettingsScreen(
         }
         item(key = "other") {
             SettingsCard {
+                ArrowPreference(
+                    title = stringResource(R.string.settings_laboratory_title),
+                    onClick = onOpenLaboratory,
+                )
                 ArrowPreference(
                     title = stringResource(R.string.settings_about_title),
                     onClick = onOpenAbout,

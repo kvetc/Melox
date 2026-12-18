@@ -146,8 +146,8 @@ private const val LYRIC_EDGE_FADE_DP = 100f
 private const val LYRIC_ANIMATION_BLEED_DP = 8f
 internal const val LYRIC_INACTIVE_TEXT_ALPHA = 0.4f
 internal const val LYRICS_MANUAL_FOLLOW_RESUME_DELAY_MS = 5_000L
-private const val LYRIC_FOCUS_SCALE_IN_DURATION_MS = 600
-private const val LYRIC_FOCUS_SCALE_OUT_DURATION_MS = 300
+private const val LYRIC_FOCUS_SCALE_IN_DURATION_MS = 750
+private const val LYRIC_FOCUS_SCALE_OUT_DURATION_MS = 420
 private const val LYRIC_FOCUS_ALPHA_ANIMATION_DURATION_MS = 180
 private const val LYRIC_BLUR_ANIMATION_DURATION_MS = 300
 internal const val LYRIC_PRIMARY_FONT_SIZE_SP = 24f
@@ -399,7 +399,7 @@ internal fun lyricBlurShouldDisableForBrowsing(
     @Suppress("UNUSED_PARAMETER") isManualScrolling: Boolean,
 ): Boolean = isUserBrowsingLyrics
 
-internal const val LYRIC_CENTERING_BASE_STIFFNESS = 80f
+internal const val LYRIC_CENTERING_BASE_STIFFNESS = 96f
 internal const val LYRIC_CENTERING_REFERENCE_INTERVAL_MS = 1_000L
 internal const val LYRIC_CENTERING_MAX_STIFFNESS = 1_200f
 
