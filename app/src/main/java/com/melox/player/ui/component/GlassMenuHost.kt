@@ -69,6 +69,7 @@ internal fun GlassMenuHost(
     onExpandedChange: ((Boolean) -> Unit)?,
     content: @Composable () -> Unit,
     maxHeight: Dp? = null,
+    scrollable: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var panelMounted by remember { mutableStateOf(false) }
@@ -119,23 +120,36 @@ internal fun GlassMenuHost(
         }
     }
     val latestMenu by rememberUpdatedState<@Composable BoxScope.() -> Unit> {
-        GlassIconDropdownMenu(
-            show = expanded,
-            onDismissRequest = { setExpanded(false) },
-            anchor = anchor,
-            anchorContent = {
-                CompositionLocalProvider(
-                    LocalTopBarButtonHaptics provides topBarIcon,
-                    LocalContentColor provides iconColor,
-                    content = content,
-                )
-            },
-            entries = entries,
-            backdrop = backdrop,
-            modifier = panelModifier,
-            collapseOnSelection = collapseOnSelection,
-            sizing = GlassPopupSizing(maxHeight = maxHeight ?: GlassPopupDefaults.MaxHeight),
-        )
+        if (scrollable) {
+            GlassIconDropdownMenu(
+                show = expanded,
+                onDismissRequest = { setExpanded(false) },
+                anchor = anchor,
+                anchorContent = {
+                    CompositionLocalProvider(
+                        LocalTopBarButtonHaptics provides topBarIcon,
+                        LocalContentColor provides iconColor,
+                        content = content,
+                    )
+                },
+                entries = entries,
+                backdrop = backdrop,
+                modifier = panelModifier,
+                collapseOnSelection = collapseOnSelection,
+                sizing = GlassPopupSizing(maxHeight = maxHeight ?: GlassPopupDefaults.MaxHeight),
+            )
+        } else {
+            NonScrollingGlassMenu(
+                show = expanded,
+                anchor = anchor,
+                entries = entries,
+                collapseOnSelection = collapseOnSelection,
+                onDismissRequest = { setExpanded(false) },
+                backdrop = backdrop,
+                maxHeight = maxHeight,
+                modifier = panelModifier,
+            )
+        }
     }
     DisposableEffect(menus, anchor) {
         menus[anchor] = GlassMenuEntry(

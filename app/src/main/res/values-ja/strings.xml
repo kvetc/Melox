@@ -480,6 +480,8 @@
     <string name="lyrics_animation_never">適用しない</string>
     <string name="lyrics_blur">歌詞をぼかす</string>
     <string name="lyrics_blur_summary">再生中の行以外の歌詞をぼかします</string>
+    <string name="lyrics_long_note_glow">ロングノートグロー</string>
+    <string name="lyrics_long_note_glow_summary">ロングノート時にグロー効果を表示します</string>
     <string name="lyrics_center">歌詞を中央揃えにする</string>
     <string name="lyrics_center_duet_unavailable">デュエットの歌詞は左右に分けて表示されます</string>
     <string name="lyrics_hide_controls">歌詞画面で操作ボタンを隠す</string>
@@ -527,11 +529,13 @@
 
     <string name="about_version">%1$s</string>
     <string name="about_project_title">プロジェクトのリポジトリ</string>
+    <string name="about_original_repository_title">オリジナルリポジトリ</string>
+    <string name="about_unavailable">なし</string>
     <string name="about_join_group_title">グループに参加</string>
     <string name="about_sponsor_title">開発を支援</string>
+    <string name="sponsor_thank_you">このプロジェクトをご利用いただきありがとうございます。応援していただける場合は、このリポジトリとオリジナルのMeloxリポジトリの両方にスターをお願いします~</string>
     <string name="about_github_label">GitHub</string>
     <string name="about_telegram_label">Telegram</string>
-    <string name="sponsor_code_description">支援用コード</string>
     <string name="playlist_move_earlier">上へ移動</string>
     <string name="playlist_move_later">下へ移動</string>
     <string name="scan_hidden_songs_title">非表示の曲</string>

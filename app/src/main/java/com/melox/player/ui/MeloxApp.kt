@@ -199,6 +199,7 @@ import com.melox.player.ui.screen.home.HomeScreen
 import com.melox.player.ui.screen.home.homeInitialRecommendationCount
 import com.melox.player.ui.screen.home.rememberHomeRecommendations
 import com.melox.player.ui.screen.playback.FullPlayerHost
+import com.melox.player.ui.screen.playback.LocalLongNoteGlowEnabled
 import com.melox.player.ui.screen.playback.MiniPlayerHost
 import com.melox.player.ui.screen.playback.PlaybackArtworkPrefetchEffect
 import com.melox.player.ui.screen.playback.QueueSheetHost
@@ -1907,6 +1908,7 @@ fun MeloxApp(
             LocalTopBarBlurSettings provides TopBarBlurSettings(
                 blurEnabled = settings.blurEnabled,
             ),
+            LocalLongNoteGlowEnabled provides settings.lyricLongNoteGlowEnabled,
         ) {
             FixedPageBackgroundHost(
                 modifier = Modifier.fillMaxSize(),
@@ -2338,6 +2340,8 @@ fun MeloxApp(
                                                                 viewModel::setLyricFontWeight,
                                                             onLyricBlurEnabledChange =
                                                                 viewModel::setLyricBlurEnabled,
+                                                            onLongNoteGlowEnabledChange =
+                                                                viewModel::setLyricLongNoteGlowEnabled,
                                                             onLyricAdvanceEnabledChange =
                                                                 viewModel::setLyricAdvanceEnabled,
                                                             onLyricAnimationModeChange =
@@ -2939,6 +2943,7 @@ fun MeloxApp(
                             lyricFontWeight = settings.lyricFontWeight,
                             lyricAnimationMode = settings.lyricAnimationMode,
                             lyricBlurEnabled = settings.lyricBlurEnabled,
+                            longNoteGlowEnabled = settings.lyricLongNoteGlowEnabled,
                             lyricAdvanceEnabled = settings.lyricAdvanceEnabled,
                             centerLyrics = settings.centerLyrics,
                             leftAlignPlayerTitle = settings.leftAlignPlayerTitle,

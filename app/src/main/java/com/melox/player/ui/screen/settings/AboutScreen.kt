@@ -266,16 +266,27 @@ private fun AboutContent(
                                 },
                             )
                             ArrowPreference(
-                                title = stringResource(R.string.about_join_group_title),
+                                title = stringResource(R.string.about_original_repository_title),
                                 endActions = {
                                     Text(
-                                        text = stringResource(R.string.about_telegram_label),
+                                        text = stringResource(R.string.about_github_label),
                                         fontSize = MiuixTheme.textStyles.body2.fontSize,
                                         color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                     )
                                 },
                                 onClick = {
-                                    uriHandler.openUri(TELEGRAM_URL)
+                                    uriHandler.openUri(ORIGINAL_PROJECT_URL)
+                                },
+                            )
+                            ArrowPreference(
+                                title = stringResource(R.string.about_join_group_title),
+                                enabled = false,
+                                endActions = {
+                                    Text(
+                                        text = stringResource(R.string.about_unavailable),
+                                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                    )
                                 },
                             )
                             ArrowPreference(
@@ -290,8 +301,8 @@ private fun AboutContent(
     }
 }
 
-private const val PROJECT_URL = "https://github.com/Inefy-03/Melox"
-private const val TELEGRAM_URL = "https://t.me/MeloxPlayerUpdate"
+private const val PROJECT_URL = "https://github.com/kvetc/Melox"
+private const val ORIGINAL_PROJECT_URL = "https://github.com/Inefy-03/Melox"
 
 @Composable
 private fun AboutHeader(

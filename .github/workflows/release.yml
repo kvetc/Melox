@@ -3,7 +3,7 @@ name: Release custom APK
 on:
   push:
     tags:
-      - "v*-custom.*"
+      - "v*-kvetc.*"
 
 permissions:
   contents: write
@@ -44,16 +44,16 @@ jobs:
             echo "melox.key.alias=$MELOX_KEY_ALIAS"
           } > local.properties
 
-      - name: Calculate the custom version
+      - name: Calculate the kvetc version
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-custom\.[0-9]+$ ]]; then
-            echo "::error::Tag must look like v2.0.1-custom.1"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-kvetc\.[0-9]+$ ]]; then
+            echo "::error::Tag must look like v2.0.1-kvetc.1"
             exit 1
           fi
-          upstream_version="${version%%-custom.*}"
-          revision="${version##*-custom.}"
+          upstream_version="${version%%-kvetc.*}"
+          revision="${version##*-kvetc.}"
           if (( 10#$revision < 1 || 10#$revision > 99 )); then
             echo "::error::Custom revision must be between 1 and 99"
             exit 1
@@ -105,7 +105,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          upstream_version="${VERSION_NAME%%-custom.*}"
+          upstream_version="${VERSION_NAME%%-kvetc.*}"
           gh release create "$GITHUB_REF_NAME" "$APK_PATH" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \

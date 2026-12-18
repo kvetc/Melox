@@ -594,6 +594,7 @@ internal fun LyricsView(
     onBrowseAnchorChange: (LyricBrowseAnchor?) -> Unit = {},
 ) {
     val appLanguageTag = LocalConfiguration.current.locales[0].toLanguageTag()
+    val longNoteGlowEnabled = LocalLongNoteGlowEnabled.current
     val selectedTranslations = remember(document, lyricsTranslationLanguage, appLanguageTag) {
         document.lines.map { it.translationFor(lyricsTranslationLanguage, appLanguageTag) }
     }
@@ -1112,7 +1113,7 @@ internal fun LyricsView(
                     if (!wordEffects && !(prepareInlinePhonetics && hasPhonetics)) continue
                     lineCache.prepare(line, textWidthPx,
                         measurer, normalTextStyle, emphasisColor, density, layoutDirection, wordEffects,
-                        suppliedPhonetics[index])
+                        suppliedPhonetics[index], glowEnabled = longNoteGlowEnabled)
                 }
             }
         }
@@ -1238,7 +1239,7 @@ internal fun LyricsView(
                     val prepared = if (usesWordProgress || prepareInlinePhonetics && hasPhonetics) remember(lineCache, line, textWidthPx, usesWordProgress) {
                         lineCache.prepare(line, textWidthPx, textMeasurer, normalTextStyle,
                             emphasisColor, density, layoutDirection, wordEffects = usesWordProgress,
-                            annotations = suppliedPhonetics[index])
+                            annotations = suppliedPhonetics[index], glowEnabled = longNoteGlowEnabled)
                     } else null
                     val visualOutsets = remember(prepared, textWidthPx, density, endAligned) {
                         prepared?.visualOutsets(textWidthPx, density, endAligned) ?: LayerOutsets()
@@ -1583,11 +1584,13 @@ internal fun PrepareNextCompactLyric(line: LyricLine?, style: TextStyle, color: 
     val direction = LocalLayoutDirection.current
     val resolver = LocalFontFamilyResolver.current
     val locales = LocalLocaleList.current
+    val longNoteGlowEnabled = LocalLongNoteGlowEnabled.current
     LaunchedEffect(cache, line, style, color) {
         withContext(Dispatchers.Default) {
             cache.prepare(compactLyricSingleLine(line), Float.MAX_VALUE,
                 TextMeasurer(resolver, locales, density, direction), style, color, density, direction,
-                wordEffects = false, includeInlinePhonetics = false)
+                wordEffects = false, includeInlinePhonetics = false,
+                glowEnabled = longNoteGlowEnabled)
         }
     }
 }
@@ -1620,9 +1623,11 @@ internal fun CompactTimedLyricLine(
         PreparedLyricLineCache(phoneticStyle)
     }
     val singleLine = remember(line) { compactLyricSingleLine(line) }
+    val longNoteGlowEnabled = LocalLongNoteGlowEnabled.current
     val prepared = remember(cache, singleLine, style, color, phoneticStyle) {
         cache.prepare(singleLine, Float.MAX_VALUE, measurer, style, color, density, direction,
-            wordEffects = false, includeInlinePhonetics = phoneticStyle != null)
+            wordEffects = false, includeInlinePhonetics = phoneticStyle != null,
+            glowEnabled = longNoteGlowEnabled)
     }
     val preparedBaseline = remember(prepared) {
         prepared.rows.firstOrNull()?.layouts?.maxOfOrNull { it.position.y + it.firstBaseline } ?: 0f
@@ -2472,6 +2477,7 @@ private class PreparedLyricLineCache(
         val style: TextStyle,
         val color: Color,
         val includeInlinePhonetics: Boolean,
+        val glowEnabled: Boolean,
     )
     private val entries = LinkedHashMap<Key, PreparedLyricLine>(32, 0.75f, true)
     private var rasterBytes = 0L
@@ -2482,8 +2488,9 @@ private class PreparedLyricLineCache(
         wordEffects: Boolean = true,
         annotations: LyricPhonetics? = null,
         includeInlinePhonetics: Boolean = phoneticStyle != null,
+        glowEnabled: Boolean = true,
     ): PreparedLyricLine {
-        val key = Key(line, width, wordEffects, style, color, includeInlinePhonetics)
+        val key = Key(line, width, wordEffects, style, color, includeInlinePhonetics, glowEnabled)
         synchronized(entries) { entries[key]?.let { return it } }
         var sourceOffset = 0
         val words = line.animationWords()
@@ -2551,7 +2558,7 @@ private class PreparedLyricLineCache(
         val sourceGraphemes = animationSources.map { lyricGraphemeRanges(it.content) }
         val sourceEffects = animationSources.mapIndexed { index, source ->
             lyricWordEffects(source.content, source.endTimeMs - source.startTimeMs,
-                line.words.isNotEmpty() && wordEffects, sourceGraphemes[index])
+                line.words.isNotEmpty() && wordEffects, sourceGraphemes[index], glowEnabled)
         }
         val effectScale = with(density) { lyricEffectGeometryScale(style.fontSize.toPx()) }
         var remainingBytes = 4L * 1024 * 1024

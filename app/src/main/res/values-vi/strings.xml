@@ -495,6 +495,8 @@
     <string name="lyrics_animation_never">Không bao giờ</string>
     <string name="lyrics_blur">Làm mờ lời bài hát</string>
     <string name="lyrics_blur_summary">Làm mờ các dòng lời chưa được phát hoặc đã phát</string>
+    <string name="lyrics_long_note_glow">Ánh sáng nốt dài</string>
+    <string name="lyrics_long_note_glow_summary">Hiển thị hiệu ứng phát sáng cho các nốt dài</string>
     <string name="lyrics_center">Căn giữa lời bài hát</string>
     <string name="lyrics_center_duet_unavailable">Lời song ca được căn trái và phải</string>
     <string name="lyrics_hide_controls">Ẩn nút điều khiển trên trang lời bài hát</string>
@@ -542,11 +544,13 @@
 
     <string name="about_version">%1$s</string>
     <string name="about_project_title">Kho mã nguồn dự án</string>
+    <string name="about_original_repository_title">Kho mã nguồn gốc</string>
+    <string name="about_unavailable">Không có</string>
     <string name="about_join_group_title">Tham gia nhóm</string>
     <string name="about_sponsor_title">Ủng hộ nhà phát triển</string>
+    <string name="sponsor_thank_you">Cảm ơn bạn đã sử dụng dự án này. Nếu muốn ủng hộ, hãy tặng sao cho cả kho lưu trữ này và kho Melox gốc nhé~</string>
     <string name="about_github_label">Github</string>
     <string name="about_telegram_label">Telegram</string>
-    <string name="sponsor_code_description">Mã ủng hộ</string>
     <string name="playlist_move_earlier">Di chuyển lên</string>
     <string name="playlist_move_later">Di chuyển xuống</string>
     <string name="scan_hidden_songs_title">Bài hát đã ẩn</string>
