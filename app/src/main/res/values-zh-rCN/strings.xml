@@ -529,11 +529,13 @@
 
     <string name="about_version">%1$s</string>
     <string name="about_project_title">项目仓库</string>
+    <string name="about_original_repository_title">原版仓库</string>
+    <string name="about_unavailable">暂无</string>
     <string name="about_join_group_title">加入群组</string>
     <string name="about_sponsor_title">赞助支持</string>
+    <string name="sponsor_thank_you">感谢您使用本项目，想要支持的话，前往本项目和原项目的仓库点个Star就好啦~</string>
     <string name="about_github_label">Github</string>
     <string name="about_telegram_label">Telegram</string>
-    <string name="sponsor_code_description">赞助码</string>
     <string name="playlist_move_earlier">向前移动</string>
     <string name="playlist_move_later">向后移动</string>
     <string name="scan_hidden_songs_title">被隐藏的歌曲</string>

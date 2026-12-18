@@ -549,11 +549,13 @@
 
     <string name="about_version">%1$s</string>
     <string name="about_project_title">Project repository</string>
+    <string name="about_original_repository_title">Original repository</string>
+    <string name="about_unavailable">Unavailable</string>
     <string name="about_join_group_title">Join group</string>
     <string name="about_sponsor_title">Sponsor support</string>
+    <string name="sponsor_thank_you">Thank you for using this project. If you would like to support us, please star both this repository and the original Melox repository~</string>
     <string name="about_github_label">Github</string>
     <string name="about_telegram_label">Telegram</string>
-    <string name="sponsor_code_description">Sponsorship code</string>
     <string name="playlist_move_earlier">Move earlier</string>
     <string name="playlist_move_later">Move later</string>
     <string name="scan_hidden_songs_title">Hidden songs</string>

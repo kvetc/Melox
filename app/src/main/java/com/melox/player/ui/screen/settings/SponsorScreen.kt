@@ -1,21 +1,14 @@
 package com.melox.player.ui.screen.settings
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,8 +22,9 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import com.melox.player.ui.component.PageScaffold
 import com.melox.player.ui.component.navigationBackIcon
 import com.melox.player.ui.component.topBarIconSize
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import com.melox.player.ui.component.overScrollVertical
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
@@ -59,10 +53,7 @@ fun SponsorScreen(
             }
         },
     ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize(),
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -77,29 +68,13 @@ fun SponsorScreen(
                 ),
                 overscrollEffect = null,
             ) {
-                item(key = "sponsorshipCode") {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Card(
-                            modifier = Modifier
-                                .widthIn(max = 520.dp)
-                                .fillMaxWidth()
-                                .aspectRatio(1f),
-                            cornerRadius = 20.dp,
-                            insideMargin = PaddingValues(0.dp),
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.sponsorship_code),
-                                contentDescription = stringResource(R.string.sponsor_code_description),
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(14.dp)
-                                    .squircleClip(10.dp),
-                                contentScale = ContentScale.Fit,
-                            )
-                        }
+                item(key = "sponsorshipMessage") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.sponsor_thank_you),
+                            modifier = Modifier.padding(20.dp),
+                            style = MiuixTheme.textStyles.body1,
+                        )
                     }
                 }
             }
