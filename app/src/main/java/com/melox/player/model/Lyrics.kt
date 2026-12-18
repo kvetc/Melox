@@ -365,7 +365,7 @@ private class LyricPlaybackTimeline(
                         else active.filter { index -> !hasMainVocals || !document.lines[index].isBackground }
                     }
             } else {
-                anchor = document.focusLineIndex(time)
+                anchor = document.visualFocusLineIndex(time)
                 if (hasAdvance) {
                     val earlyAnchor = active.lastOrNull { displayStarts[it] < document.lines[it].startTimeMs }
                     if (earlyAnchor != null) anchor = maxOf(anchor, earlyAnchor)

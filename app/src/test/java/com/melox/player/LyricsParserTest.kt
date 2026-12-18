@@ -139,7 +139,7 @@ class LyricsParserTest {
         assertEquals("你的名字", line.translation)
         assertEquals("ki mi no na wa", line.romanization)
         assertEquals(listOf(1_250L, 2_250L), line.words.map { it.startTimeMs })
-        assertEquals(4_250L, line.endTimeMs)
+        assertEquals(3_250L, line.endTimeMs)
     }
 
     @Test
@@ -387,7 +387,7 @@ class LyricsParserTest {
         assertEquals(listOf("Hello", "world"), first.words.map { it.text })
         assertEquals(listOf(1_000L, 2_000L), first.words.map { it.startTimeMs })
         assertTrue(first.words.first().hasTrailingSpace)
-        assertEquals(8_000L, first.words.last().endTimeMs)
+        assertEquals(5_000L, first.words.last().endTimeMs)
         assertEquals(12_000L, document.lines.last().words.last().endTimeMs)
     }
 
@@ -460,16 +460,16 @@ class LyricsParserTest {
     }
 
     @Test
-    fun enhancedLrcFinalWordContinuesToTheNextLineEvenWithATerminalMarker() {
+    fun enhancedLrcFinalWordHonorsItsTerminalMarkerBeforeTheNextLine() {
         val doc = LyricsParser.parse(
             "[offset:250]\n[00:01.00]<00:01.00>Hello <00:02.00>world<00:05.00>\n[00:08.00]Next",
             LyricsSource.SIDECAR,
         )!!
         val lastWord = doc.lines.first().words.last()
         assertEquals(2_250L, lastWord.startTimeMs)
-        assertEquals(8_250L, lastWord.endTimeMs)
-        assertEquals(8_250L, doc.lines.first().endTimeMs)
-        assertEquals(0, doc.currentLineIndex(6_000L))
+        assertEquals(5_250L, lastWord.endTimeMs)
+        assertEquals(5_250L, doc.lines.first().endTimeMs)
+        assertEquals(-1, doc.currentLineIndex(6_000L))
     }
 
     @Test
@@ -700,7 +700,7 @@ class LyricsParserTest {
     }
 
     @Test
-    fun enhancedLrcTailRemainsCurrentUntilTheNextLine() {
+    fun enhancedLrcTailEndsAtItsExplicitTimestampBeforeTheNextLine() {
         val document = LyricsParser.parse(
             raw = """
                 [00:01.00]<00:01.00>First<00:01.50>
@@ -709,10 +709,12 @@ class LyricsParserTest {
             source = LyricsSource.SIDECAR,
         )!!
 
-        assertEquals(0, document.currentLineIndex(4_000L))
-        assertEquals(0, document.focusLineIndex(4_000L))
+        assertEquals(-1, document.currentLineIndex(4_000L))
+        assertEquals(1, document.focusLineIndex(4_000L))
         assertEquals(0, document.visualLineIndex(4_000L))
         assertEquals(0, document.visualFocusLineIndex(4_000L))
+        assertEquals(emptyList<Int>(), document.playbackFrame(4_000L).activeLineIndices)
+        assertEquals(0, document.playbackFrame(4_000L).anchorIndex)
     }
 
     @Test

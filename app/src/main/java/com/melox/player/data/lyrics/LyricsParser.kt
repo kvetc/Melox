@@ -712,7 +712,8 @@ internal object LyricsParser {
                 else -> rawLine.startTimeMs + DEFAULT_LINE_DURATION_MS
             }
             val nextLineTailEnd = nextStartTimeMs?.takeIf {
-                format == LyricsFormat.LRC && lastWord != null && it > lastWord.startTimeMs
+                format == LyricsFormat.LRC && lastWord != null && explicitLastWordEnd == null &&
+                    rawLine.explicitEndTimeMs == null && it > lastWord.startTimeMs
             }
             val unclampedEnd = nextLineTailEnd ?: rawLine.explicitEndTimeMs
                 ?.takeIf { it > rawLine.startTimeMs } ?: fallbackEndTimeMs
