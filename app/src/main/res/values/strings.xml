@@ -501,7 +501,7 @@
     <string name="lyrics_blur">Lyrics blur</string>
     <string name="lyrics_blur_summary">Blur inactive lyrics</string>
     <string name="lyrics_long_note_glow">Long-note glow</string>
-    <string name="lyrics_long_note_glow_summary">Show a glow effect for long notes</string>
+    <string name="lyrics_long_note_glow_summary">Show glow, scale, and lift effects for long notes</string>
     <string name="lyrics_center">Center lyrics</string>
     <string name="lyrics_center_duet_unavailable">Duet lyrics use left and right alignment</string>
     <string name="lyrics_hide_controls">Hide controls on lyrics page</string>

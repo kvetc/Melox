@@ -277,7 +277,7 @@ internal fun lyricWordEffects(
         }
     }
     val eligible = cjk || durationMs.toDouble() / visible.size > 200.0
-    return LyricWordEffects(glow = eligible && glowEnabled, scale = eligible)
+    return LyricWordEffects(glow = eligible && glowEnabled, scale = eligible && glowEnabled)
 }
 
 internal fun lyricUsesJoinedGlyphs(content: String): Boolean = content.codePoints().anyMatch { code ->

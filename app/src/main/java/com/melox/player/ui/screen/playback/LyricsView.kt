@@ -1093,7 +1093,7 @@ internal fun LyricsView(
             (maxWidth.roundToPx() - horizontalPadding.roundToPx() * 2 -
                 animationBleed.roundToPx() * 2).coerceAtLeast(1).toFloat()
         }
-        LaunchedEffect(lineCache, focusLineIndex, textWidthPx, lyricAnimationMode, active) {
+        LaunchedEffect(lineCache, focusLineIndex, textWidthPx, lyricAnimationMode, active, longNoteGlowEnabled) {
             if (!active || focusLineIndex < 0) return@LaunchedEffect
             // Rows already laid out by the lazy list have their prepared content.
             // Warm its next window without racing those rows on the composition thread.
@@ -1236,7 +1236,7 @@ internal fun LyricsView(
                         documentHasTimedWords = documentHasTimedWords,
                     )
                     val hasPhonetics = suppliedPhonetics[index].hasAnnotations
-                    val prepared = if (usesWordProgress || prepareInlinePhonetics && hasPhonetics) remember(lineCache, line, textWidthPx, usesWordProgress) {
+                    val prepared = if (usesWordProgress || prepareInlinePhonetics && hasPhonetics) remember(lineCache, line, textWidthPx, usesWordProgress, longNoteGlowEnabled) {
                         lineCache.prepare(line, textWidthPx, textMeasurer, normalTextStyle,
                             emphasisColor, density, layoutDirection, wordEffects = usesWordProgress,
                             annotations = suppliedPhonetics[index], glowEnabled = longNoteGlowEnabled)
@@ -1585,7 +1585,7 @@ internal fun PrepareNextCompactLyric(line: LyricLine?, style: TextStyle, color: 
     val resolver = LocalFontFamilyResolver.current
     val locales = LocalLocaleList.current
     val longNoteGlowEnabled = LocalLongNoteGlowEnabled.current
-    LaunchedEffect(cache, line, style, color) {
+    LaunchedEffect(cache, line, style, color, longNoteGlowEnabled) {
         withContext(Dispatchers.Default) {
             cache.prepare(compactLyricSingleLine(line), Float.MAX_VALUE,
                 TextMeasurer(resolver, locales, density, direction), style, color, density, direction,
@@ -1624,7 +1624,7 @@ internal fun CompactTimedLyricLine(
     }
     val singleLine = remember(line) { compactLyricSingleLine(line) }
     val longNoteGlowEnabled = LocalLongNoteGlowEnabled.current
-    val prepared = remember(cache, singleLine, style, color, phoneticStyle) {
+    val prepared = remember(cache, singleLine, style, color, phoneticStyle, longNoteGlowEnabled) {
         cache.prepare(singleLine, Float.MAX_VALUE, measurer, style, color, density, direction,
             wordEffects = false, includeInlinePhonetics = phoneticStyle != null,
             glowEnabled = longNoteGlowEnabled)
