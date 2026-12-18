@@ -408,7 +408,10 @@ fun MeloxApp(
     )
     var homeRecommendationGestureActive by remember { mutableStateOf(false) }
     val playerPagerState = rememberPlayerPagerState(pagerState)
-    val libraryPagerState = rememberPagerState(pageCount = { LIBRARY_TAB_COUNT })
+    val libraryPagerState = rememberPagerState(
+        initialPage = settings.librarySelectedSection.coerceIn(0, LIBRARY_TAB_COUNT - 1),
+        pageCount = { LIBRARY_TAB_COUNT },
+    )
     val libraryPagerSelection = rememberPlayerPagerState(libraryPagerState)
     // A tab tap owns presentation until its scroll settles; swipes follow the visible page.
     val navigationPresentationPage = if (playerPagerState.isNavigating) playerPagerState.selectedPage else pagerState.currentPage
@@ -620,6 +623,11 @@ fun MeloxApp(
     }
     LaunchedEffect(folderSortConfig) {
         viewModel.updateFolderPresentation(folderSortConfig)
+    }
+    LaunchedEffect(libraryPagerSelection) {
+        snapshotFlow { libraryPagerSelection.selectedPage }.collect { section ->
+            viewModel.setLibrarySelectedSection(section)
+        }
     }
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collectLatest(playerPagerState::syncPage)

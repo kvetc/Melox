@@ -847,6 +847,12 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setLibrarySelectedSection(section: Int) {
+        viewModelScope.launch {
+            settingsRepository.setLibrarySelectedSection(section)
+        }
+    }
+
     fun setAlbumSortConfig(config: AlbumSortConfig) {
         viewModelScope.launch {
             settingsRepository.setAlbumSortConfig(config)
