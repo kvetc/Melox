@@ -412,12 +412,30 @@ class LyricsUiLogicTest {
         assertEquals(0, document.visualLineIndex(3_500L))
         assertEquals(1, document.focusLineIndex(3_500L))
         assertEquals(-1, document.currentLineIndex(3_500L))
+        assertEquals(listOf(0), document.playbackFrame(2_499L).activeLineIndices)
         val interlude = document.playbackFrame(3_500L)
         assertEquals(emptyList<Int>(), interlude.activeLineIndices)
         assertEquals(0, interlude.anchorIndex)
+        assertEquals(listOf(1), document.playbackFrame(4_000L).activeLineIndices)
         assertEquals(0, document.currentLineIndex(1_999L))
         assertEquals(-1, document.currentLineIndex(2_000L))
         assertEquals(1, document.currentLineIndex(4_000L))
+    }
+
+    @Test
+    fun lyricGapShorterThanTheGracePeriodHandsHighlightDirectlyToTheNextLine() {
+        val first = LyricLine("main", 1_000L, 2_000L, "First", emptyList(), null)
+        val second = LyricLine("main", 2_300L, 3_000L, "Second", emptyList(), null)
+        val document = LyricsDocument(
+            listOf(first, second),
+            LyricsFormat.LRC,
+            LyricsSource.SIDECAR,
+        )
+
+        assertEquals(listOf(0), document.playbackFrame(2_100L).activeLineIndices)
+        assertEquals(0, document.playbackFrame(2_100L).anchorIndex)
+        assertEquals(listOf(1), document.playbackFrame(2_300L).activeLineIndices)
+        assertEquals(1, document.playbackFrame(2_300L).anchorIndex)
     }
 
     @Test

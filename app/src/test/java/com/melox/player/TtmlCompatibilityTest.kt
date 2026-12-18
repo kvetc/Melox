@@ -365,10 +365,17 @@ class TtmlCompatibilityTest {
     fun lrcPlaybackFramesKeepVisualFocusThroughInterludes() {
         val doc = LyricsParser.parse("[00:01]First\n[00:03]\n[00:06]Second", LyricsSource.SIDECAR)!!
         assertFalse(doc.isDuet)
-        for (position in listOf(0L, 1_000L, 2_999L, 3_000L, 5_000L, 6_000L, 20_000L)) {
-            val current = doc.currentLineIndex(position)
-            assertEquals(if (current >= 0) listOf(current) else emptyList<Int>(),
-                doc.playbackFrame(position).activeLineIndices)
+        val expectedActiveLines = mapOf(
+            0L to emptyList<Int>(),
+            1_000L to listOf(0),
+            2_999L to listOf(0),
+            3_000L to listOf(0),
+            5_000L to emptyList<Int>(),
+            6_000L to listOf(1),
+            20_000L to emptyList<Int>(),
+        )
+        for ((position, expected) in expectedActiveLines) {
+            assertEquals(expected, doc.playbackFrame(position).activeLineIndices)
             assertEquals(doc.visualFocusLineIndex(position), doc.playbackFrame(position).anchorIndex)
         }
     }
