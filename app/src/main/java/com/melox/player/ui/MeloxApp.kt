@@ -208,6 +208,7 @@ import com.melox.player.ui.screen.playback.rememberImmersiveArtworkBackdrops
 import com.melox.player.ui.screen.playlist.PlaylistDetailScreen
 import com.melox.player.ui.screen.playlist.PlaylistLibraryScreen
 import com.melox.player.ui.screen.settings.SettingsScreen
+import com.melox.player.ui.screen.settings.LaboratoryScreen
 import com.melox.player.ui.screen.settings.ScanMusicScreen
 import com.melox.player.ui.screen.settings.ListeningStatisticsScreen
 import com.melox.player.ui.screen.settings.MusicStatisticsScreen
@@ -1590,8 +1591,7 @@ fun MeloxApp(
                     ) { contentPadding, scrollBehavior ->
                         SettingsScreen(
                             defaultHomePage = settings.defaultHomePage,
-                            folderPlaylistsEnabled = settings.folderPlaylistsEnabled,
-                            onFolderPlaylistsEnabledChange = viewModel::setFolderPlaylistsEnabled,
+                            onOpenLaboratory = { currentRoute = AppRoute.LABORATORY },
                             trackCount = uiState.tracks.size,
                             onDefaultHomePageChange = viewModel::setDefaultHomePage,
                             onOpenThemeSettings = {
@@ -2485,6 +2485,13 @@ fun MeloxApp(
                                                             viewModel::setShowNotificationPlaybackModeButton,
                                                         onShowNotificationCloseButtonChange =
                                                             viewModel::setShowNotificationCloseButton,
+                                                    )
+
+                                                    AppRoute.LABORATORY -> LaboratoryScreen(
+                                                        folderPlaylistsEnabled = settings.folderPlaylistsEnabled,
+                                                        onFolderPlaylistsEnabledChange =
+                                                            viewModel::setFolderPlaylistsEnabled,
+                                                        onBack = navigateBack,
                                                     )
 
                                                     AppRoute.ABOUT -> AboutScreen(

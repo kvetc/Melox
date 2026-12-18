@@ -353,8 +353,7 @@
     <string name="settings_navigation_transition_style_aosp">AOSP</string>
 
     <string name="settings_section_music_library">Library</string>
-    <string name="settings_library_more_options">More options</string>
-    <string name="settings_library_more_options_summary">Folder playlists and other extensions</string>
+    <string name="settings_laboratory_title">Laboratory</string>
     <string name="settings_folder_playlists_title">Use folders as playlists</string>
     <string name="settings_folder_playlists_summary">Show first-level folders as playlists and merge songs from nested folders</string>
     <string name="settings_scan_local_music_title">Scan music</string>
