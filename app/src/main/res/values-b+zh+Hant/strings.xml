@@ -84,6 +84,7 @@
     <string name="music_sort_title">標題</string>
     <string name="music_sort_artist">藝術家</string>
     <string name="music_sort_date_added">新增時間</string>
+    <string name="music_sort_date_modified">修改時間</string>
     <string name="music_sort_file_name">檔名</string>
     <string name="music_sort_file_size">檔案大小</string>
     <string name="music_sort_duration">時長</string>

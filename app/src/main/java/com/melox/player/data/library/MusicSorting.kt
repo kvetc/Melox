@@ -9,8 +9,9 @@ enum class MusicSortField {
     FILE_NAME,
     FILE_SIZE,
     DURATION,
-    // Keep this appended so persisted ordinal values from older versions remain stable.
     ARTIST,
+    // Keep this appended so persisted ordinal values from older versions remain stable.
+    DATE_MODIFIED,
 }
 
 data class MusicSortConfig(
@@ -99,6 +100,10 @@ internal fun musicTrackComparator(config: MusicSortConfig): Comparator<MusicTrac
         }
 
         MusicSortField.DATE_ADDED -> compareBy<MusicTrack>(MusicTrack::dateAddedEpochSeconds)
+            .thenBy(MusicTrack::titleSortKey)
+            .thenBy(MusicTrack::id)
+
+        MusicSortField.DATE_MODIFIED -> compareBy<MusicTrack>(MusicTrack::dateModifiedEpochSeconds)
             .thenBy(MusicTrack::titleSortKey)
             .thenBy(MusicTrack::id)
 

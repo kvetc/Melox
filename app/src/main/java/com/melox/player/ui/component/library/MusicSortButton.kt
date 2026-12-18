@@ -29,6 +29,7 @@ fun MusicSortButton(
         MusicSortField.FILE_NAME to stringResource(R.string.music_sort_file_name),
         MusicSortField.FILE_SIZE to stringResource(R.string.music_sort_file_size),
         MusicSortField.DATE_ADDED to stringResource(R.string.music_sort_date_added),
+        MusicSortField.DATE_MODIFIED to stringResource(R.string.music_sort_date_modified),
         MusicSortField.DURATION to stringResource(R.string.music_sort_duration),
     )
     OverlayIconDropdownMenu(

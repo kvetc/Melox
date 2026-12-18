@@ -86,6 +86,7 @@
     <string name="music_sort_title">Title</string>
     <string name="music_sort_artist">Artist</string>
     <string name="music_sort_date_added">Date added</string>
+    <string name="music_sort_date_modified">Date modified</string>
     <string name="music_sort_file_name">File name</string>
     <string name="music_sort_file_size">File size</string>
     <string name="music_sort_duration">Duration</string>

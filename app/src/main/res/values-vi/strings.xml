@@ -87,6 +87,7 @@
     <string name="music_sort_title">Tên bài hát</string>
     <string name="music_sort_artist">Nghệ sĩ</string>
     <string name="music_sort_date_added">Ngày thêm</string>
+    <string name="music_sort_date_modified">Ngày sửa đổi</string>
     <string name="music_sort_file_name">Tên tệp</string>
     <string name="music_sort_file_size">Dung lượng tệp</string>
     <string name="music_sort_duration">Thời lượng</string>
