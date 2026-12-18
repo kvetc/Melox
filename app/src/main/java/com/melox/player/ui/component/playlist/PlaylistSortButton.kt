@@ -45,6 +45,7 @@ fun PlaylistSortButton(
         ),
         collapseOnSelection = true,
         maxHeight = 1_000.dp,
+        scrollable = false,
     ) {
         Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.playlist_sort_action), Modifier.topBarIconSize())
     }

@@ -16,6 +16,7 @@ internal fun OverlayIconDropdownMenu(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     maxHeight: Dp? = null,
+    scrollable: Boolean = true,
     dropdownColors: DropdownColors = DropdownDefaults.dropdownColors(),
     collapseOnSelection: Boolean = true,
     onExpandedChange: ((Boolean) -> Unit)? = null,
@@ -25,7 +26,7 @@ internal fun OverlayIconDropdownMenu(
     minWidth: Dp = IconButtonDefaults.MinWidth,
     content: @Composable () -> Unit,
 ) {
-    GlassMenuHost(listOf(entry), modifier, enabled, collapseOnSelection, onExpandedChange, content, maxHeight = maxHeight)
+    GlassMenuHost(listOf(entry), modifier, enabled, collapseOnSelection, onExpandedChange, content, maxHeight = maxHeight, scrollable = scrollable)
 }
 
 @Composable
@@ -34,6 +35,7 @@ internal fun OverlayIconDropdownMenu(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     maxHeight: Dp? = null,
+    scrollable: Boolean = true,
     dropdownColors: DropdownColors = DropdownDefaults.dropdownColors(),
     collapseOnSelection: Boolean = entries.size <= 1,
     onExpandedChange: ((Boolean) -> Unit)? = null,
@@ -43,6 +45,6 @@ internal fun OverlayIconDropdownMenu(
     minWidth: Dp = IconButtonDefaults.MinWidth,
     content: @Composable () -> Unit,
 ) {
-    GlassMenuHost(entries, modifier, enabled, collapseOnSelection, onExpandedChange, content, maxHeight = maxHeight)
+    GlassMenuHost(entries, modifier, enabled, collapseOnSelection, onExpandedChange, content, maxHeight = maxHeight, scrollable = scrollable)
 }
 
