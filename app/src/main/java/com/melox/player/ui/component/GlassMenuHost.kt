@@ -3,7 +3,6 @@ package com.melox.player.ui.component
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -20,16 +19,12 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassPopupItem
-import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
@@ -144,43 +139,16 @@ internal fun GlassMenuHost(
                 sizing = GlassPopupSizing(maxHeight = maxHeight ?: GlassPopupDefaults.MaxHeight),
             )
         } else {
-            GlassTransformPopup(
+            NonScrollingGlassMenu(
                 show = expanded,
-                onDismissRequest = { setExpanded(false) },
                 anchor = anchor,
-                anchorContent = {
-                    CompositionLocalProvider(
-                        LocalTopBarButtonHaptics provides topBarIcon,
-                        LocalContentColor provides iconColor,
-                        content = content,
-                    )
-                },
+                entries = entries,
+                collapseOnSelection = collapseOnSelection,
+                onDismissRequest = { setExpanded(false) },
                 backdrop = backdrop,
+                maxHeight = maxHeight,
                 modifier = panelModifier,
-                sizing = GlassPopupSizing(maxHeight = maxHeight ?: GlassPopupDefaults.MaxHeight),
-                scrollable = false,
-            ) {
-                entries.forEachIndexed { groupIndex, entry ->
-                    entry.items.forEach { item ->
-                        GlassPopupItem(
-                            text = item.text,
-                            summary = item.summary,
-                            enabled = entry.enabled && item.enabled,
-                            selected = item.selected,
-                            onClick = {
-                                item.onClick?.invoke()
-                                if (collapseOnSelection) setExpanded(false)
-                            },
-                        )
-                    }
-                    if (groupIndex < entries.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 7.75.dp),
-                            thickness = 0.5.dp,
-                        )
-                    }
-                }
-            }
+            )
         }
     }
     DisposableEffect(menus, anchor) {
