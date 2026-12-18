@@ -413,6 +413,7 @@ class LyricsUiLogicTest {
         assertEquals(1, document.focusLineIndex(3_500L))
         assertEquals(-1, document.currentLineIndex(3_500L))
         assertEquals(listOf(0), document.playbackFrame(2_499L).activeLineIndices)
+        assertEquals(emptyList<Int>(), document.playbackFrame(2_500L).activeLineIndices)
         val interlude = document.playbackFrame(3_500L)
         assertEquals(emptyList<Int>(), interlude.activeLineIndices)
         assertEquals(0, interlude.anchorIndex)
