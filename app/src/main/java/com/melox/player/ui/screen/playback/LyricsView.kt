@@ -1383,7 +1383,7 @@ private fun LyricsLineItem(
     val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1f else 0.98f,
+        targetValue = if (isFocused) 1.025f else 0.98f,
         animationSpec = if (isFocused) {
             tween(
                 durationMillis = LYRIC_FOCUS_SCALE_IN_DURATION_MS,

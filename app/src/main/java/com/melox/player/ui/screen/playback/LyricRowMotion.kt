@@ -14,7 +14,7 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
-internal const val LYRIC_ROW_DAMPING_RATIO = 1.1f
+internal const val LYRIC_ROW_DAMPING_RATIO = 0.86f
 
 /** Acknowledgement changes pending state, but not this centering identity. */
 internal data class LyricCenteringEvent(
@@ -38,7 +38,7 @@ internal fun lyricVisibleRowOrder(
     .map { it.index }
 
 internal fun lyricCascadeDelays(visibleOrder: List<Int>): Map<Int, Long> {
-    val stepMs = minOf(50.0, 200.0 / (visibleOrder.size - 1).coerceAtLeast(1))
+    val stepMs = minOf(85.0, 340.0 / (visibleOrder.size - 1).coerceAtLeast(1))
     return buildMap(visibleOrder.size) {
         visibleOrder.forEachIndexed { rank, index -> put(index, (rank * stepMs).roundToLong()) }
     }
