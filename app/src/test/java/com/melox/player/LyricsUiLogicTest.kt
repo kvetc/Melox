@@ -446,6 +446,8 @@ class LyricsUiLogicTest {
 
         assertEquals(listOf(0), document.playbackFrame(2_100L).activeLineIndices)
         assertEquals(0, document.playbackFrame(2_100L).anchorIndex)
+        assertEquals(listOf(0), document.playbackFrame(2_150L).activeLineIndices)
+        assertEquals(1, document.playbackFrame(2_150L).anchorIndex)
         assertEquals(listOf(1), document.playbackFrame(2_300L).activeLineIndices)
         assertEquals(1, document.playbackFrame(2_300L).anchorIndex)
     }

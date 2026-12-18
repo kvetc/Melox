@@ -246,14 +246,20 @@ data class LyricsDocument(
     }
 
     /** Resolves the line that owns visual centering. */
-    fun visualFocusLineIndex(positionMs: Long): Int =
-        visualLineIndex(positionMs).takeIf { it >= 0 } ?: focusLineIndex(positionMs)
+    fun visualFocusLineIndex(positionMs: Long): Int {
+        currentLineIndex(positionMs + LYRIC_CENTERING_LEAD_MS).takeIf { it >= 0 }?.let { return it }
+        return visualLineIndex(positionMs).takeIf { it >= 0 } ?: focusLineIndex(positionMs)
+    }
 
     fun focusLineIndex(positionMs: Long): Int {
         currentLineIndex(positionMs).takeIf { it >= 0 }?.let { return it }
         if (lines.isEmpty()) return -1
 
         return (lastLineIndexAtOrBefore(positionMs) + 1).coerceAtMost(lines.lastIndex)
+    }
+
+    companion object {
+        internal const val LYRIC_CENTERING_LEAD_MS = 150L
     }
 
     private fun lastLineIndexAtOrBefore(positionMs: Long): Int {
@@ -353,6 +359,12 @@ private class LyricPlaybackTimeline(
         }
         val boundaries = java.util.TreeMap<Long, Boundary>()
         document.lines.forEachIndexed { index, line ->
+            if (document.format == LyricsFormat.LRC) {
+                boundaries.getOrPut(
+                    displayStarts[index] - LyricsDocument.LYRIC_CENTERING_LEAD_MS,
+                    ::Boundary,
+                )
+            }
             if (line.endTimeMs > line.startTimeMs || index == document.lines.lastIndex) {
                 boundaries.getOrPut(displayStarts[index], ::Boundary).starts += index
                 if (line.endTimeMs > line.startTimeMs) {
