@@ -496,7 +496,7 @@
     <string name="lyrics_blur">Làm mờ lời bài hát</string>
     <string name="lyrics_blur_summary">Làm mờ các dòng lời chưa được phát hoặc đã phát</string>
     <string name="lyrics_long_note_glow">Ánh sáng nốt dài</string>
-    <string name="lyrics_long_note_glow_summary">Hiển thị hiệu ứng phát sáng cho các nốt dài</string>
+    <string name="lyrics_long_note_glow_summary">Hiển thị hiệu ứng phát sáng, phóng to và nâng lên cho các nốt dài</string>
     <string name="lyrics_center">Căn giữa lời bài hát</string>
     <string name="lyrics_center_duet_unavailable">Lời song ca được căn trái và phải</string>
     <string name="lyrics_hide_controls">Ẩn nút điều khiển trên trang lời bài hát</string>

@@ -411,13 +411,13 @@ class LyricRenderGeometryTest {
     }
 
     @Test
-    fun longNoteGlowCanBeDisabledWithoutRemovingScale() {
+    fun disablingLongNoteGlowAlsoRemovesScaleAndLift() {
         val enabled = lyricWordEffects("長", 2_000L)
         val disabled = lyricWordEffects("長", 2_000L, glowEnabled = false)
         assertTrue(enabled.glow)
         assertTrue(enabled.scale)
         assertFalse(disabled.glow)
-        assertTrue(disabled.scale)
+        assertFalse(disabled.scale)
     }
 
     @Test
