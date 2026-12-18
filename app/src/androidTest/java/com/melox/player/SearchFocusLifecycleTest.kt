@@ -240,6 +240,50 @@ class SearchFocusLifecycleTest {
         }
     }
 
+    @Test
+    fun becomingActiveRequestsFocusAfterNavigatingToTheSearchPage() {
+        val active = mutableStateOf(false)
+        val focusedEvents = mutableListOf<Boolean>()
+        val query = TextFieldState()
+        lateinit var view: ComposeView
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                view = ComposeView(activity).apply {
+                    setContent {
+                        MeloxTheme(AppSettings(blurEnabled = false)) {
+                            PageScaffold {
+                                LibrarySearchBar(
+                                    visible = true,
+                                    focused = true,
+                                    queryState = query,
+                                    label = "Search",
+                                    onFocusedChange = { focusedEvents += it },
+                                    onVisibleChange = {},
+                                    backEnabled = active.value,
+                                )
+                            }
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+            awaitFrames(scenario, view)
+            assertTrue(focusedEvents.isEmpty())
+            scenario.onActivity { active.value = true }
+            val focused = CountDownLatch(1)
+            scenario.onActivity {
+                view.postOnAnimation(object : Runnable {
+                    var remaining = 12
+                    override fun run() {
+                        if (--remaining == 0) focused.countDown() else view.postOnAnimation(this)
+                    }
+                })
+            }
+            assertTrue("Focus was not requested", focused.await(5, TimeUnit.SECONDS))
+            assertTrue(focusedEvents.contains(true))
+        }
+    }
+
     private fun awaitFrames(
         scenario: ActivityScenario<MainActivity>,
         view: ComposeView,

@@ -59,10 +59,23 @@ class LyricAnimationModeTest {
         val two = one.copy(words = words(2))
         val three = one.copy(words = words(3))
 
-        assertFalse(lrc.hasDetailedWordTiming(one))
-        assertFalse(lrc.hasDetailedWordTiming(two))
-        assertTrue(lrc.hasDetailedWordTiming(three))
-        assertTrue(ttml.hasDetailedWordTiming(one))
+        assertFalse(lrc.hasDetailedWordTiming(one, LyricAnimationMode.CURRENT_LINE))
+        assertFalse(lrc.hasDetailedWordTiming(two, LyricAnimationMode.CURRENT_LINE))
+        assertTrue(lrc.hasDetailedWordTiming(three, LyricAnimationMode.CURRENT_LINE))
+        assertTrue(ttml.hasDetailedWordTiming(one, LyricAnimationMode.CURRENT_LINE))
+    }
+
+    @Test
+    fun alwaysModeRestoresSparseLrcWordAnimation() {
+        val document = LyricsDocument(emptyList(), LyricsFormat.LRC, LyricsSource.SIDECAR)
+        val line = LyricLine("main", 0L, 100L, null, listOf(
+            LyricWord(0L, 100L, "whole line", false),
+        ), null)
+
+        assertTrue(document.hasDetailedWordTiming(line, LyricAnimationMode.ALWAYS))
+        assertFalse(document.hasDetailedWordTiming(line, LyricAnimationMode.CURRENT_LINE))
+        assertFalse(document.hasDetailedWordTiming(line, LyricAnimationMode.EXTEND_TO_ALL))
+        assertFalse(document.hasDetailedWordTiming(line, LyricAnimationMode.NEVER))
     }
 
     @Test
@@ -74,7 +87,7 @@ class LyricAnimationModeTest {
         )!!
 
         assertEquals(listOf(1, 1), document.lines.map { it.words.size })
-        assertTrue(document.lines.all { !document.hasDetailedWordTiming(it) })
+        assertTrue(document.lines.all { !document.hasDetailedWordTiming(it, LyricAnimationMode.CURRENT_LINE) })
         assertTrue(document.lines.all { it.endTimeMs > it.startTimeMs })
     }
 

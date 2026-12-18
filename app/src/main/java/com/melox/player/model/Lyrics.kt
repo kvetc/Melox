@@ -279,7 +279,10 @@ data class LyricsDocument(
     }
 }
 
-internal fun LyricsDocument.hasDetailedWordTiming(line: LyricLine): Boolean =
+internal fun LyricsDocument.hasDetailedWordTiming(
+    line: LyricLine,
+    animationMode: LyricAnimationMode,
+): Boolean = animationMode == LyricAnimationMode.ALWAYS ||
     format != LyricsFormat.LRC || line.words.size > 2
 
 /** Advances line focus on a cached presentation timeline without changing word timing. */

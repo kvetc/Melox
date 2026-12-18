@@ -248,7 +248,7 @@ fun GlassSearchOverlay(
         computedStateOf { expanded || progress.value > 1f / 255f }
     }
     SideEffect { onActiveChange(active) }
-    LaunchedEffect(expanded, queryState) {
+    LaunchedEffect(expanded, pageActive, queryState) {
         if (expanded && pageActive) {
             queryState.clearText()
             if (requestFocusOnExpand) {

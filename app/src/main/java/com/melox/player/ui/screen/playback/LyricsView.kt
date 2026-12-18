@@ -1106,7 +1106,7 @@ internal fun LyricsView(
                 for (index in indices) {
                     if (!isActive) break
                     val line = document.lines.getOrNull(index) ?: continue
-                    val wordEffects = document.hasDetailedWordTiming(line) &&
+                    val wordEffects = document.hasDetailedWordTiming(line, lyricAnimationMode) &&
                         lyricAnimationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
                     val hasPhonetics = suppliedPhonetics[index].hasAnnotations
                     if (!wordEffects && !(prepareInlinePhonetics && hasPhonetics)) continue
@@ -1229,7 +1229,7 @@ internal fun LyricsView(
 
                     val isCurrentLine = index in activeLineIndices
                     val preservesOutgoingSeekProgress = !isCurrentLine && index in outgoingSeekPositions
-                    val usesWordProgress = document.hasDetailedWordTiming(line) &&
+                    val usesWordProgress = document.hasDetailedWordTiming(line, lyricAnimationMode) &&
                         lyricAnimationMode.usesWordAnimation(
                         lineHasTimedWords = line.words.isNotEmpty(),
                         documentHasTimedWords = documentHasTimedWords,
@@ -1636,7 +1636,8 @@ internal fun CompactTimedLyricLine(
             prepared.glyphRenderWindow?.sampleLyricGlyphTime(position) ?: position
         }
     }
-    val usesWordProgress = (documentFormat != LyricsFormat.LRC || line.words.size > 2) &&
+    val usesWordProgress = (animationMode == LyricAnimationMode.ALWAYS ||
+        documentFormat != LyricsFormat.LRC || line.words.size > 2) &&
         animationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
     if (miniFrameDemand != null) {
         DisposableEffect(miniFrameDemand, scroll) {
