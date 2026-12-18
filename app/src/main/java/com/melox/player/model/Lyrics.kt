@@ -279,6 +279,9 @@ data class LyricsDocument(
     }
 }
 
+internal fun LyricsDocument.hasDetailedWordTiming(line: LyricLine): Boolean =
+    format != LyricsFormat.LRC || line.words.size > 2
+
 /** Advances line focus on a cached presentation timeline without changing word timing. */
 private fun earlyLyricLineStarts(document: LyricsDocument): LongArray {
     val lines = document.lines
