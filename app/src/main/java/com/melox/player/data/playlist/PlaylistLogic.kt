@@ -16,6 +16,7 @@ enum class PlaylistSortField {
     CUSTOM,
     TITLE,
     DATE_ADDED,
+    DATE_MODIFIED,
     FILE_NAME,
     FILE_SIZE,
     DURATION,
@@ -85,6 +86,7 @@ internal fun sortPlaylistTracks(
         field = when (config.field) {
             PlaylistSortField.TITLE -> MusicSortField.TITLE
             PlaylistSortField.DATE_ADDED -> MusicSortField.DATE_ADDED
+            PlaylistSortField.DATE_MODIFIED -> MusicSortField.DATE_MODIFIED
             PlaylistSortField.FILE_NAME -> MusicSortField.FILE_NAME
             PlaylistSortField.FILE_SIZE -> MusicSortField.FILE_SIZE
             PlaylistSortField.DURATION -> MusicSortField.DURATION

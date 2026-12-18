@@ -43,6 +43,7 @@ import com.melox.player.ui.screen.playback.lyricSeekRequestIsAcknowledged
 import com.melox.player.ui.screen.playback.lyricSeekUsesAnimatedCentering
 import com.melox.player.ui.screen.playback.lyricTargetScrollOffset
 import com.melox.player.ui.screen.playback.lyricTranslationAlpha
+import com.melox.player.ui.screen.playback.lyricUsesExtendedInterludeFade
 import com.melox.player.ui.screen.playback.lyricVerticalDragExceedsTouchSlop
 import com.melox.player.ui.screen.playback.lyricWordProgressActiveAlpha
 import com.melox.player.ui.screen.playback.progressGestureIsDrag
@@ -424,6 +425,16 @@ class LyricsUiLogicTest {
     }
 
     @Test
+    fun extendedFadeIsUsedOnlyWhenAnInterludeExpires() {
+        assertTrue(lyricUsesExtendedInterludeFade(false, 2_500L, 2_000L, 4_000L))
+        assertFalse(lyricUsesExtendedInterludeFade(true, 2_500L, 2_000L, 4_000L))
+        assertFalse(lyricUsesExtendedInterludeFade(false, 2_499L, 2_000L, 4_000L))
+        assertFalse(lyricUsesExtendedInterludeFade(false, 4_000L, 2_000L, 4_000L))
+        assertFalse(lyricUsesExtendedInterludeFade(false, 2_500L, 2_000L, null))
+        assertFalse(lyricUsesExtendedInterludeFade(false, 2_100L, 2_000L, 2_300L))
+    }
+
+    @Test
     fun lyricGapShorterThanTheGracePeriodHandsHighlightDirectlyToTheNextLine() {
         val first = LyricLine("main", 1_000L, 2_000L, "First", emptyList(), null)
         val second = LyricLine("main", 2_300L, 3_000L, "Second", emptyList(), null)
@@ -435,6 +446,8 @@ class LyricsUiLogicTest {
 
         assertEquals(listOf(0), document.playbackFrame(2_100L).activeLineIndices)
         assertEquals(0, document.playbackFrame(2_100L).anchorIndex)
+        assertEquals(listOf(0), document.playbackFrame(2_150L).activeLineIndices)
+        assertEquals(1, document.playbackFrame(2_150L).anchorIndex)
         assertEquals(listOf(1), document.playbackFrame(2_300L).activeLineIndices)
         assertEquals(1, document.playbackFrame(2_300L).anchorIndex)
     }

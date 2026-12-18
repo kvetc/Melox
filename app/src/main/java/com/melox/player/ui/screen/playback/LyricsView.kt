@@ -114,6 +114,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melox.player.model.LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricLine
@@ -150,6 +151,15 @@ private const val LYRIC_FOCUS_SCALE_IN_DURATION_MS = 750
 private const val LYRIC_FOCUS_SCALE_OUT_DURATION_MS = 420
 private const val LYRIC_FOCUS_ALPHA_ANIMATION_DURATION_MS = 180
 private const val LYRIC_BLUR_ANIMATION_DURATION_MS = 300
+
+internal fun lyricUsesExtendedInterludeFade(
+    isFocused: Boolean,
+    positionMs: Long,
+    lineEndTimeMs: Long,
+    nextLineStartTimeMs: Long?,
+): Boolean = !isFocused && nextLineStartTimeMs != null &&
+    positionMs >= lineEndTimeMs + LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS &&
+    positionMs < nextLineStartTimeMs
 internal const val LYRIC_PRIMARY_FONT_SIZE_SP = 24f
 internal const val LYRIC_PRIMARY_LINE_HEIGHT_SP = 28f
 internal const val LYRIC_ROMANIZATION_FONT_SIZE_SP = 14f
@@ -1272,6 +1282,12 @@ internal fun LyricsView(
                             activeOpacityLimit = activeLyricAlpha,
                             pressColor = emphasisColor,
                             isFocused = isCurrentLine,
+                            interludeFadeOut = lyricUsesExtendedInterludeFade(
+                                isFocused = isCurrentLine,
+                                positionMs = lyricTimeProvider(),
+                                lineEndTimeMs = line.endTimeMs,
+                                nextLineStartTimeMs = document.lines.getOrNull(index + 1)?.startTimeMs,
+                            ),
                             usesWordProgress = usesWordProgress,
                             alignmentProgress = lineAlignmentProgress,
                             endAligned = endAligned,
@@ -1365,6 +1381,7 @@ private fun LyricsLineItem(
     activeOpacityLimit: Float,
     pressColor: Color,
     isFocused: Boolean,
+    interludeFadeOut: Boolean,
     usesWordProgress: Boolean,
     alignmentProgress: State<Float>,
     endAligned: Boolean,
@@ -1397,10 +1414,15 @@ private fun LyricsLineItem(
         },
         label = "lyricFocusScale",
     )
+    val extendedInterludeFade = remember(isFocused) { interludeFadeOut }
     val lineAlpha by animateFloatAsState(
         targetValue = if (isFocused) 1f else LYRIC_INACTIVE_TEXT_ALPHA,
         animationSpec = tween(
-            durationMillis = LYRIC_FOCUS_ALPHA_ANIMATION_DURATION_MS,
+            durationMillis = if (extendedInterludeFade) {
+                LYRIC_FOCUS_SCALE_OUT_DURATION_MS
+            } else {
+                LYRIC_FOCUS_ALPHA_ANIMATION_DURATION_MS
+            },
             easing = LinearOutSlowInEasing,
         ),
         label = "lyricFocusAlpha",

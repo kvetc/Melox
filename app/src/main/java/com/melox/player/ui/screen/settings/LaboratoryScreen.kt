@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.ui.component.Icon
 import com.melox.player.ui.component.IconButton
+import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
 import com.melox.player.ui.component.PageCard
 import com.melox.player.ui.component.PageScaffold
@@ -55,7 +56,10 @@ fun LaboratoryScreen(
                 .scrollEndHaptic()
                 .overScrollVertical(scrollBehavior = scrollBehavior)
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = padding,
+            contentPadding = padding.adjustPadding(
+                top = { it + 12.dp },
+                bottom = { it + 16.dp },
+            ),
             overscrollEffect = null,
         ) {
             item(key = "folder_playlists") {

@@ -45,7 +45,7 @@ fun MusicSortButton(
             ))),
         ),
         collapseOnSelection = true,
-        maxHeight = 520.dp,
+        maxHeight = 1_000.dp,
     ) {
         Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.music_sort_action), Modifier.topBarIconSize())
     }

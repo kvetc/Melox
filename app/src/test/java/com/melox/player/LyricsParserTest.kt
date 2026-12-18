@@ -671,6 +671,7 @@ class LyricsParserTest {
         assertEquals(1, document.currentLineIndex(4_500L))
         assertEquals(0, document.visualLineIndex(3_000L))
         assertEquals(0, document.visualFocusLineIndex(3_000L))
+        assertEquals(1, document.visualFocusLineIndex(3_850L))
         assertEquals(1, document.visualLineIndex(4_000L))
         assertEquals(1, document.visualFocusLineIndex(4_000L))
         assertEquals(0, document.focusLineIndex(0L))
