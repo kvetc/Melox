@@ -43,6 +43,7 @@ import com.melox.player.ui.screen.playback.lyricSeekRequestIsAcknowledged
 import com.melox.player.ui.screen.playback.lyricSeekUsesAnimatedCentering
 import com.melox.player.ui.screen.playback.lyricTargetScrollOffset
 import com.melox.player.ui.screen.playback.lyricTranslationAlpha
+import com.melox.player.ui.screen.playback.lyricUsesExtendedInterludeFade
 import com.melox.player.ui.screen.playback.lyricVerticalDragExceedsTouchSlop
 import com.melox.player.ui.screen.playback.lyricWordProgressActiveAlpha
 import com.melox.player.ui.screen.playback.progressGestureIsDrag
@@ -421,6 +422,16 @@ class LyricsUiLogicTest {
         assertEquals(0, document.currentLineIndex(1_999L))
         assertEquals(-1, document.currentLineIndex(2_000L))
         assertEquals(1, document.currentLineIndex(4_000L))
+    }
+
+    @Test
+    fun extendedFadeIsUsedOnlyWhenAnInterludeExpires() {
+        assertTrue(lyricUsesExtendedInterludeFade(false, 2_500L, 2_000L, 4_000L))
+        assertFalse(lyricUsesExtendedInterludeFade(true, 2_500L, 2_000L, 4_000L))
+        assertFalse(lyricUsesExtendedInterludeFade(false, 2_499L, 2_000L, 4_000L))
+        assertFalse(lyricUsesExtendedInterludeFade(false, 4_000L, 2_000L, 4_000L))
+        assertFalse(lyricUsesExtendedInterludeFade(false, 2_500L, 2_000L, null))
+        assertFalse(lyricUsesExtendedInterludeFade(false, 2_100L, 2_000L, 2_300L))
     }
 
     @Test
