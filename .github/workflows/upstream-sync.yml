@@ -1,0 +1,119 @@
+name: Follow upstream stable releases
+
+on:
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Upstream tag; leave empty for the latest stable tag
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Merge the upstream tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.merge.outputs.tag }}
+      branch: ${{ steps.merge.outputs.branch }}
+      status: ${{ steps.merge.outputs.status }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MANUAL_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: custom
+          fetch-depth: 0
+
+      - name: Sync main and prepare an update branch
+        id: merge
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/Inefy-03/Melox.git
+          git fetch origin main custom
+          git fetch upstream main --tags
+
+          git switch -C main origin/main
+          git merge --ff-only upstream/main
+          git push origin main
+
+          target_tag="$MANUAL_TAG"
+          if [ -z "$target_tag" ]; then
+            while IFS= read -r candidate; do
+              case "$candidate" in
+                *-* | "") ;;
+                *) target_tag="$candidate"; break ;;
+              esac
+            done < <(git tag --list "[0-9]*" --sort=-v:refname)
+          fi
+          if ! git rev-parse --verify --quiet "refs/tags/$target_tag" >/dev/null; then
+            echo "::error::Upstream tag not found: $target_tag"
+            exit 1
+          fi
+          branch="update/$target_tag"
+          echo "tag=$target_tag" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+          if git merge-base --is-ancestor "$target_tag" origin/custom; then
+            echo "status=up_to_date" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "status=branch_exists" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git switch -C "$branch" origin/custom
+          if ! git merge --no-edit "$target_tag"; then
+            conflict_files=$(git diff --name-only --diff-filter=U)
+            git merge --abort
+            issue_title="上游 $target_tag 需要人工合并"
+            existing_issue=$(gh issue list --state open --search "in:title \"$issue_title\"" --json number --jq '.[0].number // empty')
+            if [ -z "$existing_issue" ]; then
+              gh issue create --title "$issue_title" --body "自动合并产生冲突。请在本地执行：\n\n\`\`\`bash\ngit fetch upstream --tags\ngit switch custom\ngit switch -C $branch\ngit merge $target_tag\n\`\`\`\n\n冲突文件：\n\n\`\`\`text\n$conflict_files\n\`\`\`\n\n解决后运行单元测试和 assembleDebug，再推送此分支并创建以 custom 为目标的 PR。"
+            fi
+            echo "status=conflict" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git push -u origin "$branch"
+          echo "status=ready" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Verify the update
+    needs: prepare
+    if: needs.prepare.outputs.status == 'ready'
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.branch }}
+    permissions:
+      contents: read
+
+  pull-request:
+    name: Create the update PR
+    needs: [prepare, build]
+    if: needs.prepare.outputs.status == 'ready'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      BRANCH: ${{ needs.prepare.outputs.branch }}
+    steps:
+      - name: Open a pull request
+        run: |
+          gh pr create --base custom --head "$BRANCH" \
+            --title "跟进上游 $TAG" \
+            --body "自动合并上游稳定版 \`$TAG\`，单元测试和 Debug APK 构建已通过。请检查定制效果后使用 merge commit 合并。"

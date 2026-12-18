@@ -1,0 +1,111 @@
+name: Release custom APK
+
+on:
+  push:
+    tags:
+      - "v*-custom.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Configure signing
+        env:
+          MELOX_KEYSTORE_BASE64: ${{ secrets.MELOX_KEYSTORE_BASE64 }}
+          MELOX_STORE_PASSWORD: ${{ secrets.MELOX_STORE_PASSWORD }}
+          MELOX_KEY_PASSWORD: ${{ secrets.MELOX_KEY_PASSWORD }}
+          MELOX_KEY_ALIAS: ${{ secrets.MELOX_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          for name in MELOX_KEYSTORE_BASE64 MELOX_STORE_PASSWORD MELOX_KEY_PASSWORD MELOX_KEY_ALIAS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          printf '%s' "$MELOX_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/melox-release.jks"
+          {
+            echo "sdk.dir=$ANDROID_SDK_ROOT"
+            echo "melox.keystore.path=$RUNNER_TEMP/melox-release.jks"
+            echo "melox.store.password=$MELOX_STORE_PASSWORD"
+            echo "melox.key.password=$MELOX_KEY_PASSWORD"
+            echo "melox.key.alias=$MELOX_KEY_ALIAS"
+          } > local.properties
+
+      - name: Calculate the custom version
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-custom\.[0-9]+$ ]]; then
+            echo "::error::Tag must look like v2.0.1-custom.1"
+            exit 1
+          fi
+          upstream_version="${version%%-custom.*}"
+          revision="${version##*-custom.}"
+          if (( 10#$revision < 1 || 10#$revision > 99 )); then
+            echo "::error::Custom revision must be between 1 and 99"
+            exit 1
+          fi
+          git remote add upstream https://github.com/Inefy-03/Melox.git
+          git fetch upstream --tags
+          upstream_code=$(git show "$upstream_version:app/build.gradle.kts" | awk '$1 == "versionCode" && $2 == "=" && $3 ~ /^[0-9]+$/ { print $3; exit }')
+          if [ -z "$upstream_code" ]; then
+            echo "::error::Cannot read versionCode from upstream $upstream_version"
+            exit 1
+          fi
+          version_code=$((upstream_code * 100 + 10#$revision))
+          echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android components
+        run: yes | sdkmanager "platforms;android-37.2" "build-tools;37.0.0" "ndk;30.0.16248370" "cmake;3.22.1"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the signed APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -Pmelox.versionName="$VERSION_NAME" \
+            -Pmelox.versionCode="$VERSION_CODE" \
+            --stacktrace
+
+      - name: Verify the release APK
+        run: |
+          apk=(app/build/outputs/apk/release/Melox_*.apk)
+          test -f "${apk[0]}"
+          package_line=$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "${apk[0]}" | sed -n '1p')
+          echo "$package_line"
+          case "$package_line" in
+            *"name='com.kvetc.melox' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"*) ;;
+            *) echo "::error::APK identity does not match the release tag"; exit 1 ;;
+          esac
+          echo "APK_PATH=${apk[0]}" >> "$GITHUB_ENV"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          upstream_version="${VERSION_NAME%%-custom.*}"
+          gh release create "$GITHUB_REF_NAME" "$APK_PATH" \
+            --title "Melox $VERSION_NAME" \
+            --notes "基于 [Melox $upstream_version](https://github.com/Inefy-03/Melox/releases/tag/$upstream_version) 的个人微调版。源码对应提交：$GITHUB_SHA。"

@@ -18,6 +18,10 @@
 
 ---
 
+## 个人微调版说明
+
+本仓库于 2026-12-18 基于 [Inefy-03/Melox 2.0.1](https://github.com/Inefy-03/Melox/releases/tag/2.0.1) 创建，包含独立应用包名、上游稳定版跟进以及自动化构建和发布改造。修改版继续遵循原项目的 [GPL-3.0 许可证](./LICENSE)。
+
 ## 项目简介
 
 Melox 是一款基于 Jetpack Compose、Miuix 和 AndroidX Media3 构建的 Android 本地音乐播放器。
