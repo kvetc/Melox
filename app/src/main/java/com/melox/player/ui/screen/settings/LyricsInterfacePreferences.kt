@@ -35,6 +35,7 @@ internal fun LyricsInterfacePreferences(
     lyricFontScale: Float,
     lyricFontWeight: Int,
     lyricBlurEnabled: Boolean,
+    longNoteGlowEnabled: Boolean,
     lyricAdvanceEnabled: Boolean = false,
     lyricAnimationMode: LyricAnimationMode,
     hideControlsOnLyrics: Boolean,
@@ -45,6 +46,7 @@ internal fun LyricsInterfacePreferences(
     onLyricFontWeightPreview: (Int) -> Unit,
     onLyricFontWeightCommit: () -> Unit,
     onLyricBlurEnabledChange: (Boolean) -> Unit,
+    onLongNoteGlowEnabledChange: (Boolean) -> Unit,
     onLyricAdvanceEnabledChange: (Boolean) -> Unit = {},
     onLyricAnimationModeChange: (LyricAnimationMode) -> Unit,
     onHideControlsOnLyricsChange: (Boolean) -> Unit,
@@ -104,6 +106,12 @@ internal fun LyricsInterfacePreferences(
                     summary = stringResource(R.string.lyrics_blur_summary),
                     checked = lyricBlurEnabled,
                     onCheckedChange = onLyricBlurEnabledChange,
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.lyrics_long_note_glow),
+                    summary = stringResource(R.string.lyrics_long_note_glow_summary),
+                    checked = longNoteGlowEnabled,
+                    onCheckedChange = onLongNoteGlowEnabledChange,
                 )
             }
         }

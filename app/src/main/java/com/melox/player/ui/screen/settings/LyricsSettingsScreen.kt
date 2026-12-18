@@ -314,6 +314,7 @@ internal fun LyricsInterfaceSettingsScreen(
     onLyricFontScaleChange: (Float) -> Unit,
     onLyricFontWeightChange: (Int) -> Unit,
     onLyricBlurEnabledChange: (Boolean) -> Unit,
+    onLongNoteGlowEnabledChange: (Boolean) -> Unit,
     onLyricAdvanceEnabledChange: (Boolean) -> Unit = {},
     onLyricAnimationModeChange: (LyricAnimationMode) -> Unit,
     onHideControlsOnLyricsChange: (Boolean) -> Unit,
@@ -334,6 +335,9 @@ internal fun LyricsInterfaceSettingsScreen(
     var fontScale by remember(settings.lyricFontScale) { mutableFloatStateOf(settings.lyricFontScale) }
     var fontWeight by remember(settings.lyricFontWeight) { mutableIntStateOf(settings.lyricFontWeight) }
     var blur by remember(settings.lyricBlurEnabled) { mutableStateOf(settings.lyricBlurEnabled) }
+    var longNoteGlow by remember(settings.lyricLongNoteGlowEnabled) {
+        mutableStateOf(settings.lyricLongNoteGlowEnabled)
+    }
     var advance by remember(settings.lyricAdvanceEnabled) { mutableStateOf(settings.lyricAdvanceEnabled) }
     var animationMode by remember(settings.lyricAnimationMode) {
         mutableStateOf(settings.lyricAnimationMode)
@@ -359,6 +363,7 @@ internal fun LyricsInterfaceSettingsScreen(
                 lyricFontScale = fontScale,
                 lyricFontWeight = fontWeight,
                 lyricBlurEnabled = blur,
+                longNoteGlowEnabled = longNoteGlow,
                 lyricAdvanceEnabled = advance,
                 lyricAnimationMode = animationMode,
                 hideControlsOnLyrics = hideControls,
@@ -377,6 +382,10 @@ internal fun LyricsInterfaceSettingsScreen(
                 onLyricBlurEnabledChange = {
                     blur = it
                     onLyricBlurEnabledChange(it)
+                },
+                onLongNoteGlowEnabledChange = {
+                    longNoteGlow = it
+                    onLongNoteGlowEnabledChange(it)
                 },
                 onLyricAdvanceEnabledChange = {
                     advance = it

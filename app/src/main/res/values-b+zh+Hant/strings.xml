@@ -480,6 +480,8 @@
     <string name="lyrics_animation_never">從不</string>
     <string name="lyrics_blur">歌詞模糊</string>
     <string name="lyrics_blur_summary">模糊非目前歌詞</string>
+    <string name="lyrics_long_note_glow">長音輝光</string>
+    <string name="lyrics_long_note_glow_summary">長音時顯示輝光效果</string>
     <string name="lyrics_center">歌詞居中</string>
     <string name="lyrics_center_duet_unavailable">對唱歌詞使用左右對齊</string>
     <string name="lyrics_hide_controls">歌詞頁隱藏控制</string>

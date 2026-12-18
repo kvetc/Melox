@@ -187,6 +187,7 @@ internal fun FullPlayerScreen(
     lyricFontWeight: Int,
     lyricAnimationMode: LyricAnimationMode,
     lyricBlurEnabled: Boolean,
+    longNoteGlowEnabled: Boolean,
     lyricAdvanceEnabled: Boolean = false,
     centerLyrics: Boolean,
     leftAlignPlayerTitle: Boolean,
@@ -201,6 +202,7 @@ internal fun FullPlayerScreen(
     onLyricFontWeightChange: (Int) -> Unit,
     onLyricAnimationModeChange: (LyricAnimationMode) -> Unit,
     onLyricBlurEnabledChange: (Boolean) -> Unit,
+    onLongNoteGlowEnabledChange: (Boolean) -> Unit,
     onLyricAdvanceEnabledChange: (Boolean) -> Unit = {},
     onCenterLyricsChange: (Boolean) -> Unit,
     onLeftAlignPlayerTitleChange: (Boolean) -> Unit,
@@ -450,6 +452,7 @@ internal fun FullPlayerScreen(
         mutableStateOf(lyricAnimationMode)
     }
     var displayedLyricBlurEnabled by remember { mutableStateOf(lyricBlurEnabled) }
+    var displayedLongNoteGlowEnabled by remember { mutableStateOf(longNoteGlowEnabled) }
     var displayedLyricAdvanceEnabled by remember { mutableStateOf(lyricAdvanceEnabled) }
     var displayedCenterLyrics by remember { mutableStateOf(centerLyrics) }
     val centerLyricsEnabled = !lyrics.isDuetForMedia(playback.currentItem?.mediaId)
@@ -1548,6 +1551,7 @@ internal fun FullPlayerScreen(
                     lyricFontWeight = displayedLyricFontWeight,
                     lyricAnimationMode = displayedLyricAnimationMode,
                     lyricBlurEnabled = displayedLyricBlurEnabled,
+                    longNoteGlowEnabled = displayedLongNoteGlowEnabled,
                     lyricAdvanceEnabled = displayedLyricAdvanceEnabled,
                     centerLyrics = displayedCenterLyrics,
                     centerLyricsEnabled = centerLyricsEnabled,
@@ -1572,6 +1576,10 @@ internal fun FullPlayerScreen(
                     onLyricBlurEnabledChange = {
                         displayedLyricBlurEnabled = it
                         onLyricBlurEnabledChange(it)
+                    },
+                    onLongNoteGlowEnabledChange = {
+                        displayedLongNoteGlowEnabled = it
+                        onLongNoteGlowEnabledChange(it)
                     },
                     onLyricAdvanceEnabledChange = {
                         displayedLyricAdvanceEnabled = it
@@ -1664,6 +1672,7 @@ private fun PlayerSettingsSheet(
     lyricFontWeight: Int,
     lyricAnimationMode: LyricAnimationMode,
     lyricBlurEnabled: Boolean,
+    longNoteGlowEnabled: Boolean,
     lyricAdvanceEnabled: Boolean = false,
     centerLyrics: Boolean,
     centerLyricsEnabled: Boolean,
@@ -1676,6 +1685,7 @@ private fun PlayerSettingsSheet(
     onLyricFontWeightCommit: () -> Unit,
     onLyricAnimationModeChange: (LyricAnimationMode) -> Unit,
     onLyricBlurEnabledChange: (Boolean) -> Unit,
+    onLongNoteGlowEnabledChange: (Boolean) -> Unit,
     onLyricAdvanceEnabledChange: (Boolean) -> Unit = {},
     onCenterLyricsChange: (Boolean) -> Unit,
     onHideControlsOnLyricsChange: (Boolean) -> Unit,
@@ -1701,6 +1711,7 @@ private fun PlayerSettingsSheet(
             lyricFontScale = lyricFontScale,
             lyricFontWeight = lyricFontWeight,
             lyricBlurEnabled = lyricBlurEnabled,
+            longNoteGlowEnabled = longNoteGlowEnabled,
             lyricAdvanceEnabled = lyricAdvanceEnabled,
             lyricAnimationMode = lyricAnimationMode,
             hideControlsOnLyrics = hideControlsOnLyrics,
@@ -1711,6 +1722,7 @@ private fun PlayerSettingsSheet(
             onLyricFontWeightPreview = onLyricFontWeightPreview,
             onLyricFontWeightCommit = onLyricFontWeightCommit,
             onLyricBlurEnabledChange = onLyricBlurEnabledChange,
+            onLongNoteGlowEnabledChange = onLongNoteGlowEnabledChange,
             onLyricAdvanceEnabledChange = onLyricAdvanceEnabledChange,
             onLyricAnimationModeChange = onLyricAnimationModeChange,
             onHideControlsOnLyricsChange = onHideControlsOnLyricsChange,

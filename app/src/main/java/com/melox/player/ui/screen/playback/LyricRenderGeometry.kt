@@ -1,5 +1,6 @@
 package com.melox.player.ui.screen.playback
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.LayerOutsets
@@ -250,6 +251,8 @@ internal fun lyricFadeBounds(minX: Float, maxX: Float, pixelPosition: Float, fad
         minX + end.coerceIn(0f, width))
 }
 
+internal val LocalLongNoteGlowEnabled = staticCompositionLocalOf { true }
+
 internal data class LyricWordEffects(val glow: Boolean, val scale: Boolean)
 
 internal fun lyricWordEffects(
@@ -257,6 +260,7 @@ internal fun lyricWordEffects(
     durationMs: Long,
     hasNativeWordTiming: Boolean = true,
     graphemes: List<IntRange>? = null,
+    glowEnabled: Boolean = true,
 ): LyricWordEffects {
     if (!hasNativeWordTiming || durationMs < 1_000L) return LyricWordEffects(false, false)
     val visible = (graphemes ?: lyricGraphemeRanges(content)).map { content.substring(it) }.filter { grapheme ->
@@ -273,7 +277,7 @@ internal fun lyricWordEffects(
         }
     }
     val eligible = cjk || durationMs.toDouble() / visible.size > 200.0
-    return LyricWordEffects(glow = eligible, scale = eligible)
+    return LyricWordEffects(glow = eligible && glowEnabled, scale = eligible)
 }
 
 internal fun lyricUsesJoinedGlyphs(content: String): Boolean = content.codePoints().anyMatch { code ->

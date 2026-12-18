@@ -545,6 +545,12 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setLyricLongNoteGlowEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setLyricLongNoteGlowEnabled(enabled)
+        }
+    }
+
     fun setLyricAdvanceEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setLyricAdvanceEnabled(enabled) }
     }

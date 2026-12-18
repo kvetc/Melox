@@ -411,6 +411,16 @@ class LyricRenderGeometryTest {
     }
 
     @Test
+    fun longNoteGlowCanBeDisabledWithoutRemovingScale() {
+        val enabled = lyricWordEffects("長", 2_000L)
+        val disabled = lyricWordEffects("長", 2_000L, glowEnabled = false)
+        assertTrue(enabled.glow)
+        assertTrue(enabled.scale)
+        assertFalse(disabled.glow)
+        assertTrue(disabled.scale)
+    }
+
+    @Test
     fun timingAndWrappingKeepExtendedGraphemesTogether() {
         val text = "e\u0301👨‍👩‍👧‍👦👍🏽🇨🇳🇯🇵中"
         val expected = listOf("e\u0301", "👨‍👩‍👧‍👦", "👍🏽", "🇨🇳", "🇯🇵", "中")

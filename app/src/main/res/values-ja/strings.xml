@@ -480,6 +480,8 @@
     <string name="lyrics_animation_never">適用しない</string>
     <string name="lyrics_blur">歌詞をぼかす</string>
     <string name="lyrics_blur_summary">再生中の行以外の歌詞をぼかします</string>
+    <string name="lyrics_long_note_glow">ロングノートグロー</string>
+    <string name="lyrics_long_note_glow_summary">ロングノート時にグロー効果を表示します</string>
     <string name="lyrics_center">歌詞を中央揃えにする</string>
     <string name="lyrics_center_duet_unavailable">デュエットの歌詞は左右に分けて表示されます</string>
     <string name="lyrics_hide_controls">歌詞画面で操作ボタンを隠す</string>
