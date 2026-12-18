@@ -23,6 +23,7 @@ internal fun PlayerPage(
     useSmallTopAppBar: Boolean,
     isRootPage: Boolean = true,
     hasAlphabetIndex: Boolean = false,
+    onTitleDoubleClick: (() -> Unit)? = null,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
@@ -41,6 +42,7 @@ internal fun PlayerPage(
                         navigationIcon = navigationIcon,
                         actions = actions,
                         bottomContent = bottomContent,
+                        onTitleDoubleClick = onTitleDoubleClick,
                     )
                 } else if (useSmallTopAppBar) {
                     SmallTopAppBar(
@@ -51,6 +53,7 @@ internal fun PlayerPage(
                         actions = actions,
                         scrollBehavior = scrollBehavior,
                         bottomContent = bottomContent,
+                        onTitleDoubleClick = onTitleDoubleClick,
                     )
                 } else {
                     TopAppBar(
@@ -60,6 +63,7 @@ internal fun PlayerPage(
                         actions = actions,
                         scrollBehavior = scrollBehavior,
                         bottomContent = bottomContent,
+                        onTitleDoubleClick = onTitleDoubleClick,
                     )
                 }
             }

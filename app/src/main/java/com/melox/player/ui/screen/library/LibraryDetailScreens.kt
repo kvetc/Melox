@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import com.melox.player.ui.component.adjustPadding
 import com.melox.player.ui.component.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import com.melox.player.ui.component.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -151,6 +153,8 @@ fun AlbumDetailScreen(
     showSaltAudioAnalyzer: Boolean,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val tracksListState = rememberLazyListState()
+    val artistsListState = rememberLazyListState()
     var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
     val layoutDirection = LocalLayoutDirection.current
@@ -201,6 +205,12 @@ fun AlbumDetailScreen(
                         }
                     } else {
                         album.name ?: stringResource(R.string.album_unknown)
+                    },
+                    onTitleDoubleClick = {
+                        tracksListState.requestScrollToItem(0)
+                        artistsListState.requestScrollToItem(0)
+                        scrollBehavior.state.heightOffset = 0f
+                        scrollBehavior.state.contentOffset = 0f
                     },
                     modifier = Modifier,
                     color = backdrop.miuixBarColor(),
@@ -272,6 +282,7 @@ fun AlbumDetailScreen(
                 val activeScrollBehavior = scrollBehavior.takeIf { page == pagerState.currentPage }
                 if (page == 0) {
                     LazyColumn(
+                        state = tracksListState,
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
@@ -342,6 +353,7 @@ fun AlbumDetailScreen(
                     }
                 } else {
                     LazyColumn(
+                        state = artistsListState,
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
@@ -446,6 +458,8 @@ fun ArtistDetailScreen(
     showSaltAudioAnalyzer: Boolean,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val tracksListState = rememberLazyListState()
+    val albumsGridState = rememberLazyGridState()
     var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
     val layoutDirection = LocalLayoutDirection.current
@@ -490,6 +504,12 @@ fun ArtistDetailScreen(
                         }
                     } else {
                         artist.name ?: stringResource(R.string.artist_unknown)
+                    },
+                    onTitleDoubleClick = {
+                        tracksListState.requestScrollToItem(0)
+                        albumsGridState.requestScrollToItem(0)
+                        scrollBehavior.state.heightOffset = 0f
+                        scrollBehavior.state.contentOffset = 0f
                     },
                     modifier = Modifier,
                     color = backdrop.miuixBarColor(),
@@ -561,6 +581,7 @@ fun ArtistDetailScreen(
                 val activeScrollBehavior = scrollBehavior.takeIf { page == pagerState.currentPage }
                 if (page == 0) {
                     LazyColumn(
+                        state = tracksListState,
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
@@ -604,6 +625,7 @@ fun ArtistDetailScreen(
                 } else {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         LazyVerticalGrid(
+                            state = albumsGridState,
                             columns = GridCells.Fixed(albumGridColumns(albumGridStyle, maxWidth, padding)),
                             modifier = Modifier
                                 .fillMaxSize()

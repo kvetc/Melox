@@ -135,6 +135,8 @@ fun FolderDetailScreen(
     val scrollBehavior = rememberSearchTopBarScrollBehavior(searchVisible)
     val directoryStateHolder = rememberSaveableStateHolder()
     val breadcrumbListState = remember(folder.key) { LazyListState() }
+    val defaultListState = remember(folder.key) { LazyListState() }
+    val searchListState = rememberLazyListState()
     val showSongActions = breadcrumbItems.isEmpty() || folder.tracks.isNotEmpty()
     val sortedTracks = remember(folder.tracks, sortConfig) { sortMusicTracks(folder.tracks, sortConfig) }
     val sectionIndexMap = remember(sortedTracks, sortConfig.field) {
@@ -180,6 +182,13 @@ fun FolderDetailScreen(
                         }
                     } else {
                         titleOverride ?: folder.name ?: stringResource(R.string.folder_unknown)
+                    },
+                    onTitleDoubleClick = {
+                        breadcrumbListState.requestScrollToItem(0)
+                        defaultListState.requestScrollToItem(0)
+                        searchListState.requestScrollToItem(0)
+                        scrollBehavior.state.heightOffset = 0f
+                        scrollBehavior.state.contentOffset = 0f
                     },
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
@@ -377,10 +386,10 @@ fun FolderDetailScreen(
             }
             // The browse viewport keeps its saved position while the overlay has its own list state.
             if (showingResults) {
-                listContent(rememberLazyListState())
+                listContent(searchListState)
             } else {
                 directoryStateHolder.SaveableStateProvider(folder.key) {
-                    listContent(if (breadcrumbItems.isNotEmpty()) breadcrumbListState else rememberLazyListState())
+                    listContent(if (breadcrumbItems.isNotEmpty()) breadcrumbListState else defaultListState)
                 }
             }
         }

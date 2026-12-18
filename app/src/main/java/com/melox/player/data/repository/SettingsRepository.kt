@@ -291,6 +291,9 @@ class SettingsRepository(context: Context) {
                 ?: MusicSortField.TITLE.ordinal,
             musicSortDescending = preferences[Keys.MusicSortDescending] ?: false,
             librarySplitView = preferences[Keys.LibrarySplitView] ?: false,
+            librarySelectedSection = (preferences[Keys.LibrarySelectedSection] ?: 0)
+                .coerceIn(0, LIBRARY_TAB_COUNT - 1),
+            folderPlaylistsEnabled = preferences[Keys.FolderPlaylistsEnabled] ?: false,
             albumSortFieldOrdinal = preferences[Keys.AlbumSortField]
                 ?.coerceIn(AlbumSortField.entries.indices)
                 ?: AlbumSortField.ALBUM.ordinal,
@@ -880,6 +883,18 @@ class SettingsRepository(context: Context) {
         }
     }
 
+    suspend fun setLibrarySelectedSection(section: Int) {
+        dataStore.edit { preferences ->
+            preferences[Keys.LibrarySelectedSection] = section.coerceIn(0, LIBRARY_TAB_COUNT - 1)
+        }
+    }
+
+    suspend fun setFolderPlaylistsEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[Keys.FolderPlaylistsEnabled] = enabled
+        }
+    }
+
     suspend fun setAlbumSortConfig(config: AlbumSortConfig) {
         dataStore.edit { preferences ->
             preferences[Keys.AlbumSortField] = config.field.ordinal
@@ -1012,6 +1027,8 @@ class SettingsRepository(context: Context) {
         val MusicSortField = intPreferencesKey("music_sort_field")
         val MusicSortDescending = booleanPreferencesKey("music_sort_descending")
         val LibrarySplitView = booleanPreferencesKey("library_split_view")
+        val LibrarySelectedSection = intPreferencesKey("library_selected_section")
+        val FolderPlaylistsEnabled = booleanPreferencesKey("folder_playlists_enabled")
         val AlbumSortField = intPreferencesKey("album_sort_field")
         val AlbumSortDescending = booleanPreferencesKey("album_sort_descending")
         val AlbumGridStyle = intPreferencesKey("album_grid_style")

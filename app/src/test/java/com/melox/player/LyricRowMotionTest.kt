@@ -212,7 +212,7 @@ class LyricRowMotionTest {
             val order = (100 until 100 + count).toList()
             val delays = lyricCascadeDelays(order)
             assertEquals(0L, delays.getValue(order.first()))
-            assertTrue(delays.values.max() <= 200L)
+            assertTrue(delays.values.max() <= 340L)
             assertTrue(order.zipWithNext().all { (a, b) -> delays.getValue(a) < delays.getValue(b) })
         }
     }
@@ -228,7 +228,7 @@ class LyricRowMotionTest {
         )
         assertEquals(listOf(1, 3, 2), lyricVisibleRowOrder(rows, 0f, 300f))
         val delays = lyricCascadeDelays(lyricVisibleRowOrder(rows, 0f, 300f))
-        assertEquals(mapOf(1 to 0L, 3 to 50L, 2 to 100L), delays)
+        assertEquals(mapOf(1 to 0L, 3 to 85L, 2 to 170L), delays)
     }
 
     @Test

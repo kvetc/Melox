@@ -847,6 +847,18 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setLibrarySelectedSection(section: Int) {
+        viewModelScope.launch {
+            settingsRepository.setLibrarySelectedSection(section)
+        }
+    }
+
+    fun setFolderPlaylistsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setFolderPlaylistsEnabled(enabled)
+        }
+    }
+
     fun setAlbumSortConfig(config: AlbumSortConfig) {
         viewModelScope.launch {
             settingsRepository.setAlbumSortConfig(config)

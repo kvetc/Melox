@@ -231,6 +231,7 @@ class LibraryLogicTest {
                 title = "Bravo",
                 artist = "Zed",
                 dateAddedEpochSeconds = 30L,
+                dateModifiedEpochSeconds = 100L,
                 fileName = "c.mp3",
                 fileSizeBytes = 300L,
                 durationMs = 200L,
@@ -240,6 +241,7 @@ class LibraryLogicTest {
                 title = "Alpha",
                 artist = "Alpha",
                 dateAddedEpochSeconds = 10L,
+                dateModifiedEpochSeconds = 200L,
                 fileName = "b.mp3",
                 fileSizeBytes = 100L,
                 durationMs = 300L,
@@ -249,6 +251,7 @@ class LibraryLogicTest {
                 title = "Charlie",
                 artist = "Mia",
                 dateAddedEpochSeconds = 20L,
+                dateModifiedEpochSeconds = 50L,
                 fileName = "a.mp3",
                 fileSizeBytes = 200L,
                 durationMs = 100L,
@@ -258,6 +261,8 @@ class LibraryLogicTest {
         assertEquals(listOf(2L, 1L, 3L), tracks.sortedIds(MusicSortField.TITLE))
         assertEquals(listOf(2L, 3L, 1L), tracks.sortedIds(MusicSortField.ARTIST))
         assertEquals(listOf(2L, 3L, 1L), tracks.sortedIds(MusicSortField.DATE_ADDED))
+        assertEquals(listOf(3L, 1L, 2L), tracks.sortedIds(MusicSortField.DATE_MODIFIED))
+        assertEquals(listOf(2L, 1L, 3L), tracks.sortedIds(MusicSortField.DATE_MODIFIED, descending = true))
         assertEquals(listOf(3L, 2L, 1L), tracks.sortedIds(MusicSortField.FILE_NAME))
         assertEquals(listOf(2L, 3L, 1L), tracks.sortedIds(MusicSortField.FILE_SIZE))
         assertEquals(listOf(3L, 1L, 2L), tracks.sortedIds(MusicSortField.DURATION))

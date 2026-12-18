@@ -84,6 +84,7 @@
     <string name="music_sort_title">曲名</string>
     <string name="music_sort_artist">アーティスト</string>
     <string name="music_sort_date_added">追加日</string>
+    <string name="music_sort_date_modified">更新日</string>
     <string name="music_sort_file_name">ファイル名</string>
     <string name="music_sort_file_size">ファイルサイズ</string>
     <string name="music_sort_duration">再生時間</string>
@@ -338,6 +339,10 @@
     <string name="settings_navigation_transition_style_aosp">AOSP</string>
 
     <string name="settings_section_music_library">ライブラリ</string>
+    <string name="settings_library_more_options">その他のオプション</string>
+    <string name="settings_library_more_options_summary">フォルダープレイリストなどの拡張機能</string>
+    <string name="settings_folder_playlists_title">フォルダーをプレイリストとして使用</string>
+    <string name="settings_folder_playlists_summary">第1階層のフォルダーをプレイリストとして表示し、子フォルダーの曲をまとめます</string>
     <string name="settings_scan_local_music_title">曲をスキャン</string>
     <string name="settings_music_statistics_title">音楽ライブラリ</string>
     <string name="settings_scan_music_empty_summary">曲がありません</string>
