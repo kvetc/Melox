@@ -8,6 +8,7 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.melox.player.R
 import com.melox.player.data.playlist.PlaylistSortConfig
 import com.melox.player.data.playlist.PlaylistSortField
@@ -25,6 +26,7 @@ fun PlaylistSortButton(
         PlaylistSortField.CUSTOM to stringResource(R.string.playlist_sort_custom),
         PlaylistSortField.TITLE to stringResource(R.string.music_sort_title),
         PlaylistSortField.DATE_ADDED to stringResource(R.string.music_sort_date_added),
+        PlaylistSortField.DATE_MODIFIED to stringResource(R.string.music_sort_date_modified),
         PlaylistSortField.FILE_NAME to stringResource(R.string.music_sort_file_name),
         PlaylistSortField.FILE_SIZE to stringResource(R.string.music_sort_file_size),
         PlaylistSortField.DURATION to stringResource(R.string.music_sort_duration),
@@ -42,6 +44,7 @@ fun PlaylistSortButton(
             ))),
         ),
         collapseOnSelection = true,
+        maxHeight = 1_000.dp,
     ) {
         Icon(MiuixIcons.Symbol.Tune.toImageVector(), stringResource(R.string.playlist_sort_action), Modifier.topBarIconSize())
     }

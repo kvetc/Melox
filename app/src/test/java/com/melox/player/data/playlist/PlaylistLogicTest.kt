@@ -199,6 +199,7 @@ class PlaylistLogicTest {
             "first",
             track(1L, "Bravo", "uri:1").copy(
                 dateAddedEpochSeconds = 30L,
+                dateModifiedEpochSeconds = 100L,
                 fileName = "c.mp3",
                 fileSizeBytes = 200L,
                 durationMs = 3_000L,
@@ -208,6 +209,7 @@ class PlaylistLogicTest {
             "second",
             track(2L, "Alpha", "uri:2").copy(
                 dateAddedEpochSeconds = 20L,
+                dateModifiedEpochSeconds = 200L,
                 fileName = "b.mp3",
                 fileSizeBytes = 300L,
                 durationMs = 1_000L,
@@ -217,6 +219,7 @@ class PlaylistLogicTest {
             "third",
             track(3L, "Charlie", "uri:3").copy(
                 dateAddedEpochSeconds = 10L,
+                dateModifiedEpochSeconds = 50L,
                 fileName = "a.mp3",
                 fileSizeBytes = 100L,
                 durationMs = 2_000L,
@@ -231,6 +234,12 @@ class PlaylistLogicTest {
         )
         assertEquals(listOf("second", "first", "third"), sortedIds(tracks, PlaylistSortField.TITLE))
         assertEquals(listOf("third", "second", "first"), sortedIds(tracks, PlaylistSortField.DATE_ADDED))
+        assertEquals(listOf("third", "first", "second"), sortedIds(tracks, PlaylistSortField.DATE_MODIFIED))
+        assertEquals(
+            listOf("second", "first", "third"),
+            sortPlaylistTracks(tracks, PlaylistSortConfig(PlaylistSortField.DATE_MODIFIED, descending = true))
+                .map { it.entry.id },
+        )
         assertEquals(listOf("third", "second", "first"), sortedIds(tracks, PlaylistSortField.FILE_NAME))
         assertEquals(listOf("third", "first", "second"), sortedIds(tracks, PlaylistSortField.FILE_SIZE))
         assertEquals(listOf("second", "third", "first"), sortedIds(tracks, PlaylistSortField.DURATION))
