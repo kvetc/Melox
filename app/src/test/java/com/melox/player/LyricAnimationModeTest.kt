@@ -1,6 +1,11 @@
 package com.melox.player
 
+import com.melox.player.data.lyrics.LyricsParser
 import com.melox.player.model.AppSettings
+import com.melox.player.model.LyricsDocument
+import com.melox.player.model.LyricsFormat
+import com.melox.player.model.LyricsSource
+import com.melox.player.model.hasDetailedWordTiming
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricWord
@@ -41,6 +46,36 @@ class LyricAnimationModeTest {
         for (mode in LyricAnimationMode.entries) {
             assertEquals(mode != LyricAnimationMode.NEVER, mode.usesWordAnimation(true, true))
         }
+    }
+
+    @Test
+    fun lrcRequiresMoreThanTwoWordsForDetailedAnimation() {
+        fun words(count: Int): List<LyricWord> = List(count) {
+            LyricWord(it * 100L, it * 100L + 50L, "x", false)
+        }
+        val lrc = LyricsDocument(emptyList(), LyricsFormat.LRC, LyricsSource.SIDECAR)
+        val ttml = lrc.copy(format = LyricsFormat.TTML)
+        val one = LyricLine("main", 0L, 100L, null, words(1), null)
+        val two = one.copy(words = words(2))
+        val three = one.copy(words = words(3))
+
+        assertFalse(lrc.hasDetailedWordTiming(one))
+        assertFalse(lrc.hasDetailedWordTiming(two))
+        assertTrue(lrc.hasDetailedWordTiming(three))
+        assertTrue(ttml.hasDetailedWordTiming(one))
+    }
+
+    @Test
+    fun lrcWithOnlyLineStartAndEndTimestampsUsesPlainLineRendering() {
+        val document = LyricsParser.parse(
+            "[00:13.205]<00:13.205>まじで見たくないお前のSNS<00:19.892>\n" +
+                "[00:19.892]<00:19.892>病みツイしないでそれじゃないとまじ決別<00:26.658>",
+            LyricsSource.SIDECAR,
+        )!!
+
+        assertEquals(listOf(1, 1), document.lines.map { it.words.size })
+        assertTrue(document.lines.all { !document.hasDetailedWordTiming(it) })
+        assertTrue(document.lines.all { it.endTimeMs > it.startTimeMs })
     }
 
     @Test

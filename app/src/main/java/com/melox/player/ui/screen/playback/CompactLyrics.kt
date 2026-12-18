@@ -63,6 +63,7 @@ import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricsDocument
+import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.PlaybackUiState
 import kotlin.math.abs
@@ -400,6 +401,7 @@ internal fun MiniPlayerLyrics(
                     }
                 }
                 CompactTimedLyricLine(line, style, color, lineTime, animationMode, hasTimedWords,
+                    checkNotNull(document).format,
                     modifier = Modifier.fillMaxWidth().height(lineHeight).graphicsLayer(),
                     textStartPadding = textStartPadding,
                     textBaseline = textBaseline,
@@ -510,7 +512,7 @@ internal fun PortraitArtworkWithLyrics(
                     if (frozenTime == null) time else { { frozenTime } }
                 }
                 CompactLyricsViewport(
-                    lines, renderPlayback, renderTime, renderActive, previewing,
+                    lines, document.format, renderPlayback, renderTime, renderActive, previewing,
                     primaryStyle, auxiliaryStyle,
                     showTranslation = showTranslation && geometry.hasSpaceForAuxiliaryLyrics,
                     showRomanization = showRomanization && geometry.hasSpaceForAuxiliaryLyrics,
@@ -531,6 +533,7 @@ internal fun PortraitArtworkWithLyrics(
 @Composable
 private fun CompactLyricsViewport(
     lines: List<LyricLine>,
+    format: LyricsFormat,
     playback: PlaybackUiState,
     time: () -> Long,
     active: Boolean,
@@ -645,7 +648,7 @@ private fun CompactLyricsViewport(
                         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
                         verticalArrangement = Arrangement.Top,
                     ) {
-                        CompactTimedLyricLine(line, primaryStyle, rowColor, time, animationMode, hasTimedWords,
+                        CompactTimedLyricLine(line, primaryStyle, rowColor, time, animationMode, hasTimedWords, format,
                             modifier = Modifier.fillMaxWidth(), centered = centered, focused = focused,
                             activeOpacityLimit = if (focused) activeLyricAlpha else 1f,
                             textStartPadding = CompactLyricHorizontalEdgeFadeWidth,
@@ -669,7 +672,7 @@ private fun CompactAuxiliaryLine(line: LyricLine, text: String, style: TextStyle
     color: Color, time: () -> Long, focused: Boolean, centered: Boolean, previewing: Boolean,
 ) {
     val auxiliary = remember(line, text) { line.copy(text = text, words = emptyList()) }
-    CompactTimedLyricLine(auxiliary, style, color, time, LyricAnimationMode.NEVER, false,
+    CompactTimedLyricLine(auxiliary, style, color, time, LyricAnimationMode.NEVER, false, LyricsFormat.LRC,
         modifier = Modifier.fillMaxWidth(), centered = centered, focused = focused, previewing = previewing,
         textStartPadding = CompactLyricHorizontalEdgeFadeWidth,
         textEndPadding = CompactLyricHorizontalEdgeFadeWidth)

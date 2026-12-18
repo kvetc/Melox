@@ -115,6 +115,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melox.player.model.LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS
+import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricLine
@@ -122,6 +123,7 @@ import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricAlignment
 import com.melox.player.model.LyricAuxiliaryText
 import com.melox.player.model.LyricsDocument
+import com.melox.player.model.hasDetailedWordTiming
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -1104,7 +1106,8 @@ internal fun LyricsView(
                 for (index in indices) {
                     if (!isActive) break
                     val line = document.lines.getOrNull(index) ?: continue
-                    val wordEffects = lyricAnimationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
+                    val wordEffects = document.hasDetailedWordTiming(line) &&
+                        lyricAnimationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
                     val hasPhonetics = suppliedPhonetics[index].hasAnnotations
                     if (!wordEffects && !(prepareInlinePhonetics && hasPhonetics)) continue
                     lineCache.prepare(line, textWidthPx,
@@ -1226,7 +1229,8 @@ internal fun LyricsView(
 
                     val isCurrentLine = index in activeLineIndices
                     val preservesOutgoingSeekProgress = !isCurrentLine && index in outgoingSeekPositions
-                    val usesWordProgress = lyricAnimationMode.usesWordAnimation(
+                    val usesWordProgress = document.hasDetailedWordTiming(line) &&
+                        lyricAnimationMode.usesWordAnimation(
                         lineHasTimedWords = line.words.isNotEmpty(),
                         documentHasTimedWords = documentHasTimedWords,
                     )
@@ -1596,6 +1600,7 @@ internal fun CompactTimedLyricLine(
     currentTimeProvider: () -> Long,
     animationMode: LyricAnimationMode,
     documentHasTimedWords: Boolean,
+    documentFormat: LyricsFormat,
     modifier: Modifier = Modifier,
     activeOpacityLimit: Float = 1f,
     centered: Boolean = false,
@@ -1631,7 +1636,8 @@ internal fun CompactTimedLyricLine(
             prepared.glyphRenderWindow?.sampleLyricGlyphTime(position) ?: position
         }
     }
-    val usesWordProgress = animationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
+    val usesWordProgress = (documentFormat != LyricsFormat.LRC || line.words.size > 2) &&
+        animationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
     if (miniFrameDemand != null) {
         DisposableEffect(miniFrameDemand, scroll) {
             onDispose { miniFrameDemand.remove(scroll) }
