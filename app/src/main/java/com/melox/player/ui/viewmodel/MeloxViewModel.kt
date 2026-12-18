@@ -853,6 +853,12 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setFolderPlaylistsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setFolderPlaylistsEnabled(enabled)
+        }
+    }
+
     fun setAlbumSortConfig(config: AlbumSortConfig) {
         viewModelScope.launch {
             settingsRepository.setAlbumSortConfig(config)

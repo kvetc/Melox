@@ -142,6 +142,7 @@ fun PlaylistDetailScreen(
     currentTrackContentUri: String? = null,
     miniPlayerTop: Float? = null,
     playerContentBounds: Rect = Rect.Zero,
+    readOnly: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -415,13 +416,15 @@ fun PlaylistDetailScreen(
                                     config = sortConfig,
                                     onConfigChange = onSortConfigChange,
                                 )
-                                PlaylistActionsButton(
-                                    onRename = { showRename = true },
-                                    onCustomCover = {
-                                        coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                    },
-                                    onDelete = { showDelete = true },
-                                )
+                                if (!readOnly) {
+                                    PlaylistActionsButton(
+                                        onRename = { showRename = true },
+                                        onCustomCover = {
+                                            coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                        },
+                                        onDelete = { showDelete = true },
+                                    )
+                                }
                             },
                         )
                     },
@@ -446,13 +449,14 @@ fun PlaylistDetailScreen(
     ) { padding ->
         val searchQuery = LocalGlassSearchQuery.current
         val selectionAllowed = searchQuery == null
+        val editingAllowed = selectionAllowed && !readOnly
         val locationVisible = selectionAllowed && locateActionVisible
         var locationContentComposed by remember { mutableStateOf(false) }
         var locationCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val locationBackdrop = if (locationVisible || locationContentComposed) {
             rememberBlurBackdrop(captureCoordinates = { locationCaptureCoordinates })
         } else null
-        val selectingTracks = selectionAllowed && selectionMode
+        val selectingTracks = editingAllowed && selectionMode
         val (resultTracks, playbackTracks) = remember(displayedTracks, searchQuery, searchFields) {
             when {
                 searchQuery == null -> displayedTracks to displayedTracks
@@ -549,7 +553,7 @@ fun PlaylistDetailScreen(
                                 descriptionOverride = unavailableDescription.takeUnless { item.available },
                                 selectionMode = selectingTracks,
                                 selected = entryId in selectedEntryIds,
-                                onLongClick = if (selectionAllowed) {
+                                onLongClick = if (editingAllowed) {
                                     {
                                         selectedTrack = null
                                         selectionMode = true
@@ -559,7 +563,7 @@ fun PlaylistDetailScreen(
                                 modifier = rowModifier.fillMaxWidth(),
                             )
                         }
-                        if (selectionAllowed && reorderEnabled) {
+                        if (editingAllowed && reorderEnabled) {
                             ReorderableItem(
                                 state = playlistReorderState,
                                 key = entryId,

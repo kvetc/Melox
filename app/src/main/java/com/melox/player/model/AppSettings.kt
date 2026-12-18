@@ -284,6 +284,7 @@ data class AppSettings(
     val musicSortDescending: Boolean = false,
     val librarySplitView: Boolean = false,
     val librarySelectedSection: Int = 0,
+    val folderPlaylistsEnabled: Boolean = false,
     val albumSortFieldOrdinal: Int = 0,
     val albumSortDescending: Boolean = false,
     val albumGridStyleOrdinal: Int = AlbumGridStyle.THREE.ordinal,

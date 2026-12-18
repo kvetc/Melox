@@ -86,6 +86,8 @@ import com.melox.player.R
 import com.melox.player.ui.component.*
 import com.melox.player.data.library.AlbumGroup
 import com.melox.player.data.library.filterMusicTracks
+import com.melox.player.data.library.buildFolderPlaylists
+import com.melox.player.data.library.isFolderPlaylistId
 import com.melox.player.data.library.filterAlbums
 import com.melox.player.data.library.filterArtists
 import com.melox.player.data.library.SongSearchFields
@@ -286,6 +288,15 @@ fun MeloxApp(
     }
     val playlistState by viewModel.playlistState.collectAsStateWithLifecycle()
     val settings = uiState.settings
+    val displayedPlaylistState = remember(playlistState, uiState.folders, settings.folderPlaylistsEnabled) {
+        if (settings.folderPlaylistsEnabled) {
+            playlistState.copy(
+                playlists = playlistState.playlists + buildFolderPlaylists(uiState.folders),
+            )
+        } else {
+            playlistState
+        }
+    }
     val context = LocalContext.current
     LaunchedEffect(viewModel, context) {
         viewModel.queueActionMessages.collect { message ->
@@ -1368,8 +1379,8 @@ fun MeloxApp(
                         HomeScreen(
                             tracks = uiState.tracks,
                             recommendations = homeRecommendations,
-                            playlists = playlistState.playlists,
-                            playlistsLoaded = playlistState.loaded,
+                            playlists = displayedPlaylistState.playlists,
+                            playlistsLoaded = displayedPlaylistState.loaded,
                             scanStatus = uiState.scanStatus,
                             blurEnabled = settings.blurEnabled,
                             onOpenPlaylists = {
@@ -1558,6 +1569,8 @@ fun MeloxApp(
                     ) { contentPadding, scrollBehavior ->
                         SettingsScreen(
                             defaultHomePage = settings.defaultHomePage,
+                            folderPlaylistsEnabled = settings.folderPlaylistsEnabled,
+                            onFolderPlaylistsEnabledChange = viewModel::setFolderPlaylistsEnabled,
                             trackCount = uiState.tracks.size,
                             onDefaultHomePageChange = viewModel::setDefaultHomePage,
                             onOpenThemeSettings = {
@@ -2717,8 +2730,8 @@ fun MeloxApp(
                                                         libraryContent(outerPadding, libraryRoutes.indexOf(route.route), navigateBack)
                                                     AppRoute.PLAYLISTS ->
                                                         PlaylistLibraryScreen(
-                                                            playlists = playlistState.playlists,
-                                                            loaded = playlistState.loaded,
+                                                            playlists = displayedPlaylistState.playlists,
+                                                            loaded = displayedPlaylistState.loaded,
                                                             onMovePlaylists = viewModel::movePlaylists,
                                                             landscape = windowWidth > windowHeight,
                                                             bottomContentPadding =
@@ -2745,10 +2758,10 @@ fun MeloxApp(
 
                                                     AppRoute.PLAYLIST_DETAIL -> {
                                                         val playlist = remember(
-                                                            playlistState.playlists,
+                                                            displayedPlaylistState.playlists,
                                                             route.contentKey,
                                                         ) {
-                                                            playlistState.playlists.firstOrNull {
+                                                            displayedPlaylistState.playlists.firstOrNull {
                                                                 it.id == route.contentKey
                                                             }
                                                         }
@@ -2759,6 +2772,7 @@ fun MeloxApp(
                                                                 playerContentBounds = playerContentBounds,
                                                                 onShufflePlay = viewModel::shuffleTracks,
                                                                 playlist = it,
+                                                                readOnly = isFolderPlaylistId(it.id),
                                                                 sortConfig = settings.playlistSortConfigs[it.id]
                                                                     ?: com.melox.player.data.playlist.PlaylistSortConfig(),
                                                                 onSortConfigChange = { config ->

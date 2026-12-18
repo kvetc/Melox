@@ -348,6 +348,10 @@
     <string name="settings_navigation_transition_style_aosp">AOSP</string>
 
     <string name="settings_section_music_library">Thư viện</string>
+    <string name="settings_library_more_options">Tùy chọn khác</string>
+    <string name="settings_library_more_options_summary">Danh sách phát theo thư mục và các tiện ích mở rộng</string>
+    <string name="settings_folder_playlists_title">Dùng thư mục làm danh sách phát</string>
+    <string name="settings_folder_playlists_summary">Hiển thị thư mục cấp một làm danh sách phát và gộp bài hát từ thư mục con</string>
     <string name="settings_scan_local_music_title">Quét nhạc</string>
     <string name="settings_music_statistics_title">Thư viện nhạc</string>
     <string name="settings_scan_music_empty_summary">Không có bài hát</string>
