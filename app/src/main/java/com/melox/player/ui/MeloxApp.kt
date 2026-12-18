@@ -1039,6 +1039,16 @@ fun MeloxApp(
                 }
                 PlayerPage(
                     title = standaloneSection?.let { libraryTabs[it] } ?: libraryTitle,
+                    onTitleDoubleClick = {
+                        previewListState?.requestScrollToItem(0)
+                        pageAlbumsGridState?.requestScrollToItem(0)
+                        pageAlbumsSearchGridState?.requestScrollToItem(0)
+                        pageArtistsListState?.requestScrollToItem(0)
+                        pageArtistsSearchListState?.requestScrollToItem(0)
+                        pageFoldersListState?.requestScrollToItem(0)
+                        pageLibraryScrollBehavior.state.heightOffset = 0f
+                        pageLibraryScrollBehavior.state.contentOffset = 0f
+                    },
                     navigationIcon = {
                         if (standaloneSection != null) {
                             IconButton(onClick = onBack) {
@@ -1372,6 +1382,11 @@ fun MeloxApp(
                 when (page) {
                     HOME_TAB_INDEX -> PlayerPage(
                         title = homeTitle,
+                        onTitleDoubleClick = {
+                            homeListState.requestScrollToItem(0)
+                            homeScrollBehavior.state.heightOffset = 0f
+                            homeScrollBehavior.state.contentOffset = 0f
+                        },
                         outerPadding = outerPadding,
                         scrollBehavior = homeScrollBehavior,
                         useSmallTopAppBar = useSmallTopAppBar,
@@ -1435,6 +1450,12 @@ fun MeloxApp(
                             }
                         } else {
                             musicTitle
+                        },
+                        onTitleDoubleClick = {
+                            songsListState.requestScrollToItem(0)
+                            songsSearchListState.requestScrollToItem(0)
+                            songsScrollBehavior.state.heightOffset = 0f
+                            songsScrollBehavior.state.contentOffset = 0f
                         },
                         outerPadding = outerPadding,
                         scrollBehavior = songsScrollBehavior,

@@ -163,6 +163,7 @@ fun PlaylistDetailScreen(
     var searchFocused by remember(playlist.id) { mutableStateOf(false) }
     val scrollBehavior = rememberSearchTopBarScrollBehavior(searchVisible)
     val listState = rememberLazyListState()
+    val searchListState = rememberLazyListState()
     val density = LocalDensity.current
     val resolvedTracks = remember(playlist, libraryTracks, readableContentUris) {
         resolvePlaylistTracks(playlist, libraryTracks, readableContentUris)
@@ -343,6 +344,12 @@ fun PlaylistDetailScreen(
                     } else {
                         playlist.name
                     },
+                    onTitleDoubleClick = {
+                        listState.requestScrollToItem(0)
+                        searchListState.requestScrollToItem(0)
+                        scrollBehavior.state.heightOffset = 0f
+                        scrollBehavior.state.contentOffset = 0f
+                    },
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         SelectionNavigationIconAnimatedContent(
@@ -473,7 +480,6 @@ fun PlaylistDetailScreen(
             }
         }
         val contentListState = if (searchQuery == null) listState else {
-            val searchListState = rememberLazyListState()
             ResetSearchResultScroll(searchQuery, searchListState)
             searchListState
         }

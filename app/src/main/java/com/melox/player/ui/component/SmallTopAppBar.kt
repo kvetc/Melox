@@ -34,6 +34,7 @@ internal fun SmallTopAppBar(
     glassTitleAlpha: (() -> Float)? = null,
     expandedContent: (@Composable () -> Unit)? = null,
     showTitleWhileExpanded: Boolean = false,
+    onTitleDoubleClick: (() -> Unit)? = null,
 ) {
     val backdrop = LocalGlassTopBackdrop.current
     val landscapeNavigation = LocalLandscapeNavigation.current
@@ -44,11 +45,12 @@ internal fun SmallTopAppBar(
     }
     val indexTopBarHeight = LocalAlphabetIndexTopBarHeight.current
     val searchExpanded = LocalGlassSearchPage.current?.isExpanded == true
+    val titleModifier = modifier.onTitleDoubleClick(onTitleDoubleClick)
     GlassTopAppBar(
         title = title,
         modifier = if (indexTopBarHeight != null && expandedContent == null) {
-            modifier.onSizeChanged { indexTopBarHeight.intValue = it.height }
-        } else modifier,
+            titleModifier.onSizeChanged { indexTopBarHeight.intValue = it.height }
+        } else titleModifier,
         subtitle = subtitle,
         compact = true,
         expandable = false,

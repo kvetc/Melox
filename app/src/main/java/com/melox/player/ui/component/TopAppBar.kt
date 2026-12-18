@@ -37,6 +37,7 @@ internal fun TopAppBar(
     bottomContent: @Composable () -> Unit = {},
     glassTitleAlpha: (() -> Float)? = null,
     expandable: Boolean = true,
+    onTitleDoubleClick: (() -> Unit)? = null,
 ) {
     val backdrop = LocalGlassTopBackdrop.current
     if (com.melox.player.ui.usesMiuixSmallTopAppBar()) {
@@ -52,13 +53,14 @@ internal fun TopAppBar(
             defaultWindowInsetsPadding = defaultWindowInsetsPadding,
             bottomContent = bottomContent,
             glassTitleAlpha = glassTitleAlpha,
+            onTitleDoubleClick = onTitleDoubleClick,
         )
     } else {
         val searchExpanded = LocalGlassSearchPage.current?.isExpanded == true
         val indexTopBarHeight = LocalAlphabetIndexTopBarHeight.current
         val topInsets = WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.systemBars)
         GlassTopAppBar(
-            title = title, modifier = modifier, subtitle = subtitle,
+            title = title, modifier = modifier.onTitleDoubleClick(onTitleDoubleClick), subtitle = subtitle,
             expandable = expandable,
             contentModifier = Modifier
                 .glassSearchBarTransition(searchExpanded, LocalTopBarBlurSettings.current.blurEnabled) { 1f }
