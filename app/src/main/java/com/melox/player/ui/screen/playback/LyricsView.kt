@@ -115,7 +115,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melox.player.model.LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS
-import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricLine
@@ -1603,7 +1602,7 @@ internal fun CompactTimedLyricLine(
     currentTimeProvider: () -> Long,
     animationMode: LyricAnimationMode,
     documentHasTimedWords: Boolean,
-    documentFormat: LyricsFormat,
+    hasDetailedWordTiming: Boolean,
     modifier: Modifier = Modifier,
     activeOpacityLimit: Float = 1f,
     centered: Boolean = false,
@@ -1641,8 +1640,7 @@ internal fun CompactTimedLyricLine(
             prepared.glyphRenderWindow?.sampleLyricGlyphTime(position) ?: position
         }
     }
-    val usesWordProgress = (animationMode == LyricAnimationMode.ALWAYS ||
-        documentFormat != LyricsFormat.LRC || line.words.size > 2) &&
+    val usesWordProgress = hasDetailedWordTiming &&
         animationMode.usesWordAnimation(line.words.isNotEmpty(), documentHasTimedWords)
     if (miniFrameDemand != null) {
         DisposableEffect(miniFrameDemand, scroll) {

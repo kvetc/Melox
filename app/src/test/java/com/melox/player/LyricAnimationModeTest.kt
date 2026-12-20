@@ -79,6 +79,31 @@ class LyricAnimationModeTest {
     }
 
     @Test
+    fun extendToAllUsesAnyDetailedLrcLineToUnfilterTheWholeDocument() {
+        fun words(count: Int): List<LyricWord> = List(count) {
+            LyricWord(it * 100L, it * 100L + 50L, "x", false)
+        }
+        val sparse = LyricLine("main", 0L, 100L, null, words(1), null)
+        val twoWords = sparse.copy(words = words(2))
+        val detailed = sparse.copy(words = words(3))
+        val sparseDocument = LyricsDocument(
+            listOf(sparse, twoWords), LyricsFormat.LRC, LyricsSource.SIDECAR,
+        )
+        val detailedDocument = sparseDocument.copy(lines = listOf(sparse, twoWords, detailed))
+
+        assertTrue(sparseDocument.lines.all {
+            !sparseDocument.hasDetailedWordTiming(it, LyricAnimationMode.EXTEND_TO_ALL)
+        })
+        assertTrue(detailedDocument.lines.all {
+            detailedDocument.hasDetailedWordTiming(it, LyricAnimationMode.EXTEND_TO_ALL)
+        })
+        assertFalse(detailedDocument.hasDetailedWordTiming(sparse, LyricAnimationMode.CURRENT_LINE))
+        assertFalse(detailedDocument.hasDetailedWordTiming(twoWords, LyricAnimationMode.CURRENT_LINE))
+        assertTrue(detailedDocument.hasDetailedWordTiming(detailed, LyricAnimationMode.CURRENT_LINE))
+        assertTrue(detailedDocument.hasDetailedWordTiming(sparse, LyricAnimationMode.ALWAYS))
+    }
+
+    @Test
     fun lrcWithOnlyLineStartAndEndTimestampsUsesPlainLineRendering() {
         val document = LyricsParser.parse(
             "[00:13.205]<00:13.205>まじで見たくないお前のSNS<00:19.892>\n" +
