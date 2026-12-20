@@ -282,8 +282,11 @@ data class LyricsDocument(
 internal fun LyricsDocument.hasDetailedWordTiming(
     line: LyricLine,
     animationMode: LyricAnimationMode,
-): Boolean = animationMode == LyricAnimationMode.ALWAYS ||
-    format != LyricsFormat.LRC || line.words.size > 2
+): Boolean = format != LyricsFormat.LRC || when (animationMode) {
+    LyricAnimationMode.ALWAYS -> true
+    LyricAnimationMode.EXTEND_TO_ALL -> lines.any { it.words.size > 2 } || line.words.size > 2
+    else -> line.words.size > 2
+}
 
 /** Advances line focus on a cached presentation timeline without changing word timing. */
 private fun earlyLyricLineStarts(document: LyricsDocument): LongArray {
