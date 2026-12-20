@@ -3,6 +3,8 @@ package com.melox.player
 import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.data.repository.migrateLegacyLyricFontScale
 import com.melox.player.data.repository.normalizeLyricFontWeight
+import com.melox.player.model.AppSettings
+import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricsDocument
 import com.melox.player.model.LyricsFormat
@@ -10,6 +12,10 @@ import com.melox.player.model.LyricsFormatPriority
 import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.LyricsUiState
+import com.melox.player.playback.PlaybackUiVisibility
+import com.melox.player.playback.activePlaybackLyric
+import com.melox.player.playback.allowsDesktopLyrics
+import com.melox.player.playback.hasReadablePlaybackLyrics
 import com.melox.player.ui.component.playback.DesktopLyricsEditorPlacement
 import com.melox.player.ui.component.playback.placeDesktopLyricsEditor
 import com.melox.player.ui.screen.playback.LYRICS_MANUAL_FOLLOW_RESUME_DELAY_MS
@@ -44,6 +50,7 @@ import com.melox.player.ui.screen.playback.lyricSeekUsesAnimatedCentering
 import com.melox.player.ui.screen.playback.lyricTargetScrollOffset
 import com.melox.player.ui.screen.playback.lyricTranslationAlpha
 import com.melox.player.ui.screen.playback.lyricUsesExtendedInterludeFade
+import com.melox.player.ui.screen.playback.lyricViewportPlaybackFrame
 import com.melox.player.ui.screen.playback.lyricVerticalDragExceedsTouchSlop
 import com.melox.player.ui.screen.playback.lyricWordProgressActiveAlpha
 import com.melox.player.ui.screen.playback.progressGestureIsDrag
@@ -63,6 +70,45 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricsUiLogicTest {
+    @Test
+    fun desktopLyricsHonorScreenPauseAndEmptyTrackSettingsTogether() {
+        val settings = AppSettings(
+            showDesktopLyrics = true,
+            hideDesktopLyricsWhenPaused = true,
+            hideDesktopLyricsWithoutLyrics = true,
+        )
+        val visibleByMode = mapOf(
+            DesktopLyricsDisplay.ALWAYS to PlaybackUiVisibility.entries.toSet(),
+            DesktopLyricsDisplay.HIDE_ON_PLAYER to setOf(PlaybackUiVisibility.APP, PlaybackUiVisibility.BACKGROUND),
+            DesktopLyricsDisplay.HIDE_IN_APP to setOf(PlaybackUiVisibility.BACKGROUND),
+        )
+        for ((mode, allowedScreens) in visibleByMode) {
+            val scoped = settings.copy(desktopLyricsDisplay = mode)
+            for (screen in PlaybackUiVisibility.entries) {
+                assertEquals(screen in allowedScreens, scoped.allowsDesktopLyrics(screen, true, true))
+                assertFalse(scoped.allowsDesktopLyrics(screen, false, true))
+                assertFalse(scoped.allowsDesktopLyrics(screen, true, false))
+            }
+        }
+        assertFalse(AppSettings().allowsDesktopLyrics(PlaybackUiVisibility.BACKGROUND, true, true))
+    }
+
+    @Test
+    fun playbackSurfacesSelectTimedPrimaryLyricsAndRecognizeInstrumentals() {
+        val background = LyricLine("backing", 500, 2500, "Backing", emptyList(), null, isBackground = true)
+        val first = LyricLine("main", 1000, 2000, "First", emptyList(), null)
+        val second = LyricLine("main", 3000, 4200, "Second", emptyList(), null)
+        val lyrics = LyricsDocument(listOf(background, first, second), LyricsFormat.TTML, LyricsSource.EMBEDDED)
+        assertTrue(lyrics.hasReadablePlaybackLyrics())
+        assertFalse(lyrics.copy(metadata = mapOf("instrumental" to listOf("true"))).hasReadablePlaybackLyrics())
+        assertFalse(lyrics.copy(lines = listOf(background)).hasReadablePlaybackLyrics())
+        assertEquals(null, lyrics.activePlaybackLyric(500))
+        assertEquals(first, lyrics.activePlaybackLyric(1000))
+        assertEquals(null, lyrics.activePlaybackLyric(2000))
+        assertEquals(second, lyrics.activePlaybackLyric(3000))
+        assertEquals(null, lyrics.activePlaybackLyric(4200))
+    }
+
     @Test
     fun desktopLyricsEditorAvoidsExpandedPaletteAndRestoresTheRestingAnchor() {
         assertEquals(
@@ -305,25 +351,21 @@ class LyricsUiLogicTest {
     }
 
     @Test
-    fun lyricSeekTargetWaitsForAFreshPlaybackSample() {
-        assertFalse(
+    fun nearbyLyricSeekWaitsForTheTransportDiscontinuity() {
+        fun acknowledged(timestamp: Long, revision: Long, position: Long = 49_900L): Boolean =
             lyricSeekRequestIsAcknowledged(
                 requestKey = 1,
                 positionUpdateAnchorElapsedRealtimeMs = 2_000L,
-                positionUpdateElapsedRealtimeMs = 1_900L,
-                currentPositionMs = 50_000L,
+                positionUpdateElapsedRealtimeMs = timestamp,
+                currentPositionMs = position,
                 seekPositionMs = 50_000L,
-            ),
-        )
-        assertTrue(
-            lyricSeekRequestIsAcknowledged(
-                requestKey = 1,
-                positionUpdateAnchorElapsedRealtimeMs = 2_000L,
-                positionUpdateElapsedRealtimeMs = 2_100L,
-                currentPositionMs = 49_900L,
-                seekPositionMs = 50_000L,
-            ),
-        )
+                discontinuityAnchor = 3L,
+                discontinuityRevision = revision,
+            )
+        assertFalse(acknowledged(1_900L, 4L))
+        assertFalse(acknowledged(2_100L, 3L))
+        assertFalse(acknowledged(2_100L, 4L, position = 48_000L))
+        assertTrue(acknowledged(2_000L, 4L))
     }
 
     @Test
@@ -406,15 +448,15 @@ class LyricsUiLogicTest {
                     translation = null,
                 ),
             ),
-            format = LyricsFormat.TTML,
+            format = LyricsFormat.LRC,
             source = LyricsSource.SIDECAR,
         )
 
         assertEquals(0, document.visualLineIndex(3_500L))
         assertEquals(1, document.focusLineIndex(3_500L))
         assertEquals(-1, document.currentLineIndex(3_500L))
-        assertEquals(listOf(0), document.playbackFrame(2_499L).activeLineIndices)
-        assertEquals(emptyList<Int>(), document.playbackFrame(2_500L).activeLineIndices)
+        assertEquals(listOf(0), document.lyricViewportPlaybackFrame(2_499L, false, null).activeLineIndices)
+        assertEquals(emptyList<Int>(), document.lyricViewportPlaybackFrame(2_500L, false, null).activeLineIndices)
         val interlude = document.playbackFrame(3_500L)
         assertEquals(emptyList<Int>(), interlude.activeLineIndices)
         assertEquals(0, interlude.anchorIndex)
@@ -444,9 +486,9 @@ class LyricsUiLogicTest {
             LyricsSource.SIDECAR,
         )
 
-        assertEquals(listOf(0), document.playbackFrame(2_100L).activeLineIndices)
+        assertEquals(listOf(0), document.lyricViewportPlaybackFrame(2_100L, false, null).activeLineIndices)
         assertEquals(0, document.playbackFrame(2_100L).anchorIndex)
-        assertEquals(listOf(0), document.playbackFrame(2_150L).activeLineIndices)
+        assertEquals(listOf(0), document.lyricViewportPlaybackFrame(2_150L, false, null).activeLineIndices)
         assertEquals(1, document.playbackFrame(2_150L).anchorIndex)
         assertEquals(listOf(1), document.playbackFrame(2_300L).activeLineIndices)
         assertEquals(1, document.playbackFrame(2_300L).anchorIndex)

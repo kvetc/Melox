@@ -163,8 +163,8 @@ fun AlbumDetailScreen(
     val orderedTracks by remember(trackSections) {
         lazy(LazyThreadSafetyMode.NONE) { trackSections.flatMap(AlbumDiscSection::tracks) }
     }
-    val participatingArtists = remember(album.tracks, artistGroups) {
-        participatingArtistGroups(album.tracks, artistGroups)
+    val participatingArtists by remember(album.tracks, artistGroups) {
+        lazy(LazyThreadSafetyMode.NONE) { participatingArtistGroups(album.tracks, artistGroups) }
     }
     var selectedTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var selectedTrackUris by remember(album.key) {
@@ -191,6 +191,7 @@ fun AlbumDetailScreen(
         }
     }
     PageScaffold(
+            hasAlphabetIndex = true,
             topBar = {
             TopBarBackdrop(backdrop = backdrop) {
                 SmallTopAppBar(
@@ -205,12 +206,6 @@ fun AlbumDetailScreen(
                         }
                     } else {
                         album.name ?: stringResource(R.string.album_unknown)
-                    },
-                    onTitleDoubleClick = {
-                        tracksListState.requestScrollToItem(0)
-                        artistsListState.requestScrollToItem(0)
-                        scrollBehavior.state.heightOffset = 0f
-                        scrollBehavior.state.contentOffset = 0f
                     },
                     modifier = Modifier,
                     color = backdrop.miuixBarColor(),
@@ -463,7 +458,9 @@ fun ArtistDetailScreen(
     var backdropCaptureCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val backdrop = rememberBlurBackdrop(captureCoordinates = { backdropCaptureCoordinates })
     val layoutDirection = LocalLayoutDirection.current
-    val albums = remember(artist.tracks) { buildAlbumGroups(artist.tracks) }
+    val albums by remember(artist.tracks) {
+        lazy(LazyThreadSafetyMode.NONE) { buildAlbumGroups(artist.tracks) }
+    }
     val pagerState = rememberPagerState(pageCount = { 2 })
     var selectedTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var selectedTrackUris by remember(artist.key) {
@@ -490,6 +487,7 @@ fun ArtistDetailScreen(
         }
     }
     PageScaffold(
+            hasAlphabetIndex = true,
             topBar = {
             TopBarBackdrop(backdrop = backdrop) {
                 SmallTopAppBar(
@@ -504,12 +502,6 @@ fun ArtistDetailScreen(
                         }
                     } else {
                         artist.name ?: stringResource(R.string.artist_unknown)
-                    },
-                    onTitleDoubleClick = {
-                        tracksListState.requestScrollToItem(0)
-                        albumsGridState.requestScrollToItem(0)
-                        scrollBehavior.state.heightOffset = 0f
-                        scrollBehavior.state.contentOffset = 0f
                     },
                     modifier = Modifier,
                     color = backdrop.miuixBarColor(),

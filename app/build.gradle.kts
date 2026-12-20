@@ -44,11 +44,11 @@ val releaseSigningConfigured = localPropertiesFile.isFile &&
     releaseSigningValues.all { (_, value) -> !value.isNullOrBlank() }
 val appVersionCode = providers.gradleProperty("melox.versionCode")
     .map { it.toInt() }
-    .orElse(11)
+    .orElse(12)
     .get()
 val appVersionName = providers.gradleProperty("melox.versionName")
     .orElse(
-        "2.0.1-kvetc." + ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
+        "2.1.0-kvetc." + ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
             .format(DateTimeFormatter.ofPattern("yyMMddHHmm")),
     )
     .get()
@@ -228,7 +228,7 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.ui)
     implementation(libs.reorderable)
-    implementation(libs.taglib)
+    implementation(files("../third_party/taglib/taglib-scan.aar"))
     implementation(libs.tinypinyin)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)

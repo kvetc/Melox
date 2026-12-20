@@ -521,6 +521,7 @@ internal fun rememberHomeRecommendations(
                 dateModifiedEpochSeconds = track.dateModifiedEpochSeconds,
                 fileSizeBytes = track.fileSizeBytes,
                 targetSizePx = HOME_RECOMMENDATION_ARTWORK_SIZE_PX,
+                prefetch = !active,
             )
             if (bitmap != null) true else getArtworkLoadResultFromMemoryCache(
                 createArtworkCacheKey(
@@ -539,6 +540,7 @@ internal fun rememberHomeRecommendations(
                     dateModifiedEpochSeconds = track.dateModifiedEpochSeconds,
                     fileSizeBytes = track.fileSizeBytes,
                     targetSizePx = HOME_RECOMMENDATION_ARTWORK_SIZE_PX,
+                    prefetch = !active,
                 )
             } else {
                 loadPlaceholderArtworkBitmap(
@@ -731,7 +733,7 @@ private fun HomeRecommendationCard(
             color = informationColor,
             contentColor = Color.White,
         ),
-        pressFeedbackType = PressFeedbackType.Sink,
+        pressFeedbackType = PressFeedbackType.Tilt,
         onClick = onClick,
     ) {
         Box(

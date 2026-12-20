@@ -11,6 +11,7 @@ import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricWord
 import com.melox.player.model.resolveLyricAnimationMode
 import com.melox.player.ui.screen.playback.lyricRevealFloatOffset
+import com.melox.player.ui.screen.playback.lyricViewportPlaybackFrame
 import com.melox.player.ui.screen.playback.lyricWordEffects
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,6 +115,25 @@ class LyricAnimationModeTest {
         assertEquals(listOf(1, 1), document.lines.map { it.words.size })
         assertTrue(document.lines.all { !document.hasDetailedWordTiming(it, LyricAnimationMode.CURRENT_LINE) })
         assertTrue(document.lines.all { it.endTimeMs > it.startTimeMs })
+    }
+
+    @Test
+    fun longLrcInterludeStartsWaitingAfterTheHighlightGracePeriod() {
+        val document = LyricsDocument(
+            listOf(
+                LyricLine("main", 1_000L, 2_000L, "First", emptyList(), null),
+                LyricLine("main", 8_000L, 9_000L, "Second", emptyList(), null),
+            ),
+            LyricsFormat.LRC,
+            LyricsSource.SIDECAR,
+        )
+
+        assertEquals(null, document.visibleInterludeAt(2_499L))
+        assertEquals(listOf(0), document.lyricViewportPlaybackFrame(2_499L, false, null).activeLineIndices)
+        val waiting = document.visibleInterludeAt(2_500L)
+        assertEquals(2_500L, waiting?.startMs)
+        assertEquals(8_000L, waiting?.endMs)
+        assertEquals(emptyList<Int>(), document.lyricViewportPlaybackFrame(2_500L, false, null).activeLineIndices)
     }
 
     @Test

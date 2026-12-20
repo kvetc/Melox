@@ -12,12 +12,14 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +39,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -44,6 +47,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import android.view.WindowManager
+import com.melox.player.MainActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -68,6 +73,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -77,6 +83,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,11 +92,9 @@ import com.melox.player.model.isDuetForMedia
 import com.melox.player.R
 import com.melox.player.ui.component.*
 import com.melox.player.data.library.AlbumGroup
-import com.melox.player.data.library.filterMusicTracks
 import com.melox.player.data.library.buildFolderPlaylists
 import com.melox.player.data.library.isFolderPlaylistId
-import com.melox.player.data.library.filterAlbums
-import com.melox.player.data.library.filterArtists
+import com.melox.player.data.library.searchMatch
 import com.melox.player.data.library.SongSearchFields
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
@@ -108,7 +113,8 @@ import com.melox.player.data.library.FolderSortField
 import com.melox.player.ui.viewmodel.withHiddenFolders
 import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.normalizeCustomBackgroundDimPercent
-import com.melox.player.model.DefaultHomePage
+import com.melox.player.model.BottomBarTab
+import com.melox.player.model.VISIBLE_BOTTOM_BAR_TABS
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.usesDarkPlaybackBackground
@@ -141,6 +147,7 @@ import com.melox.player.ui.component.rootPageContainerColor
 import com.melox.player.ui.component.TopBarBlurSettings
 import com.melox.player.ui.component.rememberBlurBackdrop
 import com.melox.player.ui.component.library.LibrarySearchBar
+import com.melox.player.ui.component.library.rememberLibrarySearch
 import com.melox.player.ui.component.library.LibrarySearchButton
 import com.melox.player.ui.component.library.publishLibraryBottomSearchAction
 import com.melox.player.ui.component.library.LibraryViewButton
@@ -157,7 +164,7 @@ import com.melox.player.ui.component.library.extractArtworkColor
 import com.melox.player.ui.component.library.rememberArtworkBitmap
 import com.melox.player.ui.component.library.normalizeArtworkTargetSize
 import com.melox.player.model.CoverShape
-import com.melox.player.model.DynamicFlowStyle
+import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.withTrackMetadata
 import com.melox.player.ui.component.playback.rememberPlaybackArtworkTransitions
 import com.melox.player.ui.component.library.AlbumSortButton
@@ -208,8 +215,10 @@ import com.melox.player.ui.screen.playback.playerHidesSystemNavigation
 import com.melox.player.ui.screen.playback.rememberImmersiveArtworkBackdrops
 import com.melox.player.ui.screen.playlist.PlaylistDetailScreen
 import com.melox.player.ui.screen.playlist.PlaylistLibraryScreen
+import com.melox.player.ui.screen.settings.BackupScreen
 import com.melox.player.ui.screen.settings.SettingsScreen
 import com.melox.player.ui.screen.settings.LaboratoryScreen
+import com.melox.player.ui.screen.settings.ContentSettingsScreen
 import com.melox.player.ui.screen.settings.ScanMusicScreen
 import com.melox.player.ui.screen.settings.ListeningStatisticsScreen
 import com.melox.player.ui.screen.settings.MusicStatisticsScreen
@@ -219,6 +228,7 @@ import com.melox.player.ui.screen.settings.AudioOutputScreen
 import com.melox.player.ui.screen.playback.EqualizerScreen
 import com.melox.player.ui.screen.settings.SponsorScreen
 import com.melox.player.ui.screen.settings.ThemeSettingsScreen
+import com.melox.player.ui.screen.settings.PlaybackStyleSettingsScreen
 import com.melox.player.ui.screen.settings.MainBackgroundScreen
 import com.melox.player.ui.screen.settings.LyricsSettingsScreen
 import com.melox.player.ui.screen.settings.LyricsInterfaceSettingsScreen
@@ -227,7 +237,9 @@ import com.melox.player.ui.viewmodel.MeloxViewModel
 import com.melox.player.ui.viewmodel.AppUiState
 import com.melox.player.ui.theme.MeloxTheme
 import com.melox.player.ui.theme.rememberPlaybackContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.melox.player.ui.theme.isInDarkTheme
+import com.melox.player.ui.component.library.LocalAllowRectangularSongListArtwork
 import com.melox.player.ui.component.library.LocalSongListArtworkVisible
 import com.melox.player.ui.component.library.LocalTrackMutationActions
 import com.melox.player.ui.component.library.TrackMutationActions
@@ -244,8 +256,8 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import androidx.compose.runtime.snapshots.Snapshot
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
-import top.yukonga.miuix.kmp.basic.NavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import kotlinx.coroutines.flow.collectLatest
@@ -273,7 +285,8 @@ fun MeloxApp(
 ) {
     val uiState by appState
     val loadedCustomBackground by viewModel.customBackground.collectAsStateWithLifecycle()
-    val compactPlayback by viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+    val compactPlaybackState = viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+    val compactPlayback by compactPlaybackState
     val currentTrackId by viewModel.currentTrackId.collectAsStateWithLifecycle()
     val hasCurrentItem by viewModel.hasCurrentItem.collectAsStateWithLifecycle()
     val musicPresentation by viewModel.musicPresentation.collectAsStateWithLifecycle()
@@ -302,7 +315,7 @@ fun MeloxApp(
     val context = LocalContext.current
     LaunchedEffect(viewModel, context) {
         viewModel.queueActionMessages.collect { message ->
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            showToast(context, message, Toast.LENGTH_SHORT)
         }
     }
     val resources = LocalResources.current
@@ -310,7 +323,7 @@ fun MeloxApp(
         viewModel.backupToasts.collect { toast ->
             val message = toast.count?.let { resources.getString(toast.message, it) }
                 ?: resources.getString(toast.message)
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            showToast(context, message, Toast.LENGTH_SHORT)
         }
     }
     val windowSize = adaptiveWindowSize()
@@ -323,45 +336,45 @@ fun MeloxApp(
     val playlistSaveErrorText = stringResource(R.string.playlist_save_error)
     LaunchedEffect(viewModel, playlistSaveErrorText) {
         viewModel.playlistSaveFailures.collectLatest {
-            Toast.makeText(context, playlistSaveErrorText, Toast.LENGTH_SHORT).show()
+            showToast(context, playlistSaveErrorText, Toast.LENGTH_SHORT)
         }
     }
     LaunchedEffect(viewModel, hiddenFolderSaveErrorText) {
         viewModel.hiddenFolderSaveFailures.collectLatest {
-            Toast.makeText(context, hiddenFolderSaveErrorText, Toast.LENGTH_SHORT).show()
+            showToast(context, hiddenFolderSaveErrorText, Toast.LENGTH_SHORT)
         }
     }
     LaunchedEffect(viewModel, hiddenTrackSaveErrorText) {
         viewModel.hiddenTrackSaveFailures.collectLatest {
-            Toast.makeText(context, hiddenTrackSaveErrorText, Toast.LENGTH_SHORT).show()
+            showToast(context, hiddenTrackSaveErrorText, Toast.LENGTH_SHORT)
         }
     }
     LaunchedEffect(viewModel, libraryCacheSaveErrorText) {
         viewModel.libraryCacheSaveFailures.collectLatest {
-            Toast.makeText(context, libraryCacheSaveErrorText, Toast.LENGTH_LONG).show()
+            showToast(context, libraryCacheSaveErrorText, Toast.LENGTH_LONG)
         }
     }
     LaunchedEffect(compactPlayback.errorMessage) {
         if (compactPlayback.errorMessage != null) {
-            Toast.makeText(
+            showToast(
                 context,
                 playbackErrorText,
                 Toast.LENGTH_SHORT,
-            ).show()
+            )
         }
     }
     LaunchedEffect(viewModel, scanNoChangesText) {
         viewModel.scanNoChangesEvents.collectLatest {
-            Toast.makeText(
+            showToast(
                 context,
                 scanNoChangesText,
                 Toast.LENGTH_SHORT,
-            ).show()
+            )
         }
     }
     LaunchedEffect(viewModel, context) {
         viewModel.scanCompletionEvents.collectLatest { songCount ->
-            Toast.makeText(
+            showToast(
                 context,
                 context.resources.getQuantityString(
                     R.plurals.scan_complete,
@@ -369,7 +382,7 @@ fun MeloxApp(
                     songCount,
                 ),
                 Toast.LENGTH_SHORT,
-            ).show()
+            )
         }
     }
     val activity = remember(context) { context.findActivity() }
@@ -377,7 +390,7 @@ fun MeloxApp(
     val isDark = isInDarkTheme(settings.themeMode)
     val immersiveArtwork = settings.coverShape == CoverShape.IMMERSIVE
     val adaptiveFlow = !immersiveArtwork && settings.playbackBackgroundStyle == PlaybackBackgroundStyle.DYNAMIC_FLOW &&
-        settings.dynamicFlowStyle == DynamicFlowStyle.ADAPTIVE
+        settings.dynamicFlowStyle == PlaybackColorStyle.ADAPTIVE
     val squarePlayerArtwork = settings.circularArtwork || settings.coverShape == CoverShape.ROUNDED_RECT
     val dynamicFlowBackgroundState = rememberDynamicFlowBackgroundState()
     // API level alone is insufficient: liquid glass also needs RuntimeShader support at runtime.
@@ -408,19 +421,22 @@ fun MeloxApp(
     } else {
         windowWidth
     }
-    val initialRootPage = remember {
-        when (settings.defaultHomePage) {
-            DefaultHomePage.HOME -> HOME_TAB_INDEX
-            DefaultHomePage.SONGS -> SONGS_TAB_INDEX
-            DefaultHomePage.LIBRARY -> LIBRARY_TAB_INDEX
-        }
+    val visibleTabs = remember(settings.bottomBarOrder, settings.bottomBarItemCount) { settings.bottomBarOrder.take(settings.bottomBarItemCount) }
+    var lastRootTab by rememberSaveable { mutableStateOf(settings.defaultHomePage) }
+    val pagerState = key(visibleTabs) {
+        rememberPagerState(
+            initialPage = visibleTabs.indexOf(lastRootTab).takeIf { it >= 0 }
+                ?: visibleTabs.indexOf(settings.defaultHomePage),
+            pageCount = { visibleTabs.size },
+        )
     }
-    val pagerState = rememberPagerState(
-        initialPage = initialRootPage,
-        pageCount = { ROOT_TAB_COUNT },
-    )
     var homeRecommendationGestureActive by remember { mutableStateOf(false) }
-    val playerPagerState = rememberPlayerPagerState(pagerState)
+    val playerPagerState = key(pagerState) { rememberPlayerPagerState(pagerState) }
+    LaunchedEffect(playerPagerState) {
+        snapshotFlow { visibleTabs[playerPagerState.selectedPage] }.collect { lastRootTab = it }
+    }
+    var firstVisitedPage by remember(pagerState) { mutableIntStateOf(pagerState.currentPage) }
+    var lastVisitedPage by remember(pagerState) { mutableIntStateOf(pagerState.currentPage) }
     val libraryPagerState = rememberPagerState(
         initialPage = settings.librarySelectedSection.coerceIn(0, LIBRARY_TAB_COUNT - 1),
         pageCount = { LIBRARY_TAB_COUNT },
@@ -428,9 +444,10 @@ fun MeloxApp(
     val libraryPagerSelection = rememberPlayerPagerState(libraryPagerState)
     // A tab tap owns presentation until its scroll settles; swipes follow the visible page.
     val navigationPresentationPage = if (playerPagerState.isNavigating) playerPagerState.selectedPage else pagerState.currentPage
+    val navigationPresentationTab = visibleTabs[navigationPresentationPage]
     val homeRecommendations = rememberHomeRecommendations(
         tracks = uiState.tracks,
-        active = playerPagerState.selectedPage == HOME_TAB_INDEX,
+        active = visibleTabs[playerPagerState.selectedPage] == BottomBarTab.HOME,
         blurEnabled = settings.blurEnabled,
         initialRecommendationCount = homeInitialRecommendationCount(
             recommendationViewportWidth,
@@ -468,6 +485,16 @@ fun MeloxApp(
     val playerTransition = rememberPlayerSheetTransitionState()
     val playerMounted by remember(playerTransition) {
         derivedStateOf(structuralEqualityPolicy()) { playerTransition.isMounted }
+    }
+    DisposableEffect(activity, playerMounted) {
+        val mainActivity = activity as? MainActivity
+        mainActivity?.setPlaybackPageVisible(playerMounted)
+        onDispose { mainActivity?.setPlaybackPageVisible(false) }
+    }
+    DisposableEffect(activity, playerMounted, settings.keepPlayerScreenOn) {
+        val window = activity?.window?.takeIf { playerMounted && settings.keepPlayerScreenOn }
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
     val animateMiniArtwork = if (immersiveArtwork) {
         remember(playerTransition) {
@@ -513,11 +540,14 @@ fun MeloxApp(
     val frameRecordingGeneration = playerTransition.currentFrameRecordingGeneration
     var miniPlayerChrome by remember { mutableStateOf<MiniPlayerChrome?>(null) }
     var currentRoute by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
+    var settingsOpenedFromHome by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == AppRoute.ROOT) settingsOpenedFromHome = false
+    }
     var showEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
     var returnToPlayerFromEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
     LaunchedEffect(currentRoute) {
         if (currentRoute == AppRoute.INTERFACE_STYLE) currentRoute = AppRoute.THEME_SETTINGS
-        if (currentRoute == AppRoute.BACKUP) currentRoute = AppRoute.ROOT
     }
     var standaloneLibraryParent by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
     var sidebarEntryRoute by rememberSaveable { mutableStateOf<AppRoute?>(null) }
@@ -643,10 +673,14 @@ fun MeloxApp(
         }
     }
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collectLatest(playerPagerState::syncPage)
+        snapshotFlow { pagerState.currentPage }.collectLatest { page ->
+            firstVisitedPage = minOf(firstVisitedPage, page)
+            lastVisitedPage = maxOf(lastVisitedPage, page)
+            playerPagerState.syncPage(page)
+        }
     }
     LaunchedEffect(pagerState.currentPage, currentRoute) {
-        if (pagerState.currentPage != SONGS_TAB_INDEX || currentRoute != AppRoute.ROOT) {
+        if (visibleTabs[pagerState.currentPage] != BottomBarTab.SONGS || currentRoute != AppRoute.ROOT) {
             selectedSongUris = emptySet()
             songsSelectionMode = false
         }
@@ -667,7 +701,7 @@ fun MeloxApp(
     }
     BackHandler(
         enabled = !menuOwnsBack && songsSelectionMode && !songSearchVisible &&
-            pagerState.currentPage == SONGS_TAB_INDEX &&
+            visibleTabs[pagerState.currentPage] == BottomBarTab.SONGS &&
             currentRoute == AppRoute.ROOT,
     ) {
         if (!menuOwnsBack) {
@@ -763,7 +797,15 @@ fun MeloxApp(
         settings = settings,
         playbackArtworkColor = playbackArtworkColor,
     ) {
-        val immersiveBackdrops = if (immersiveArtwork) rememberImmersiveArtworkBackdrops(isDark) else null
+        val immersiveBackdrops = if (immersiveArtwork) {
+            val style = settings.immersiveBackgroundStyle
+            val forcedDark = if (style == PlaybackColorStyle.ADAPTIVE) null else style.isDark(systemDark)
+            rememberImmersiveArtworkBackdrops(
+                appDark = isDark,
+                forcedDark = forcedDark,
+                allowRectangular = settings.allowRectangularImmersiveArtwork,
+            )
+        } else null
         val playbackArtworkResource = if (!immersiveArtwork && playerTransition.fullPlayerHostMounted) {
             val blurred = settings.playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK
             rememberPlaybackArtworkResource(
@@ -775,9 +817,6 @@ fun MeloxApp(
                 classifyArtwork = adaptiveFlow,
             )
         } else null
-        val prepareImmersiveArtwork = remember(immersiveBackdrops) {
-            immersiveBackdrops?.let { it::prepare }
-        }
         val (miniArtworkState, artworkState) = rememberPlaybackArtworkTransitions(
             item = artworkItem,
             direction = compactPlayback.trackChangeDirection,
@@ -786,7 +825,7 @@ fun MeloxApp(
             fullPlayerMounted = keepFullPlayerPrepared,
             fullPlayerActive = playerMounted,
             animateMiniArtwork = animateMiniArtwork,
-            prepareArtwork = prepareImmersiveArtwork,
+            immersiveBackdrops = immersiveBackdrops,
         )
         val immersivePalette = if (immersiveBackdrops != null && playerMounted) {
             val hasTrack = compactPlayback.currentItem != null
@@ -815,7 +854,7 @@ fun MeloxApp(
                     compactPlayback.currentItem == null)
         ) playerBackgroundDark else isDark
         PlaybackArtworkPrefetchEffect(
-            viewModel = viewModel,
+            playback = compactPlaybackState,
             includeBlurredArtwork = !immersiveArtwork &&
                 settings.playbackBackgroundStyle == PlaybackBackgroundStyle.BLURRED_ARTWORK,
         )
@@ -998,15 +1037,19 @@ fun MeloxApp(
             }
         }
         val libraryRoutes = listOf(AppRoute.ALBUMS, AppRoute.ARTISTS, AppRoute.FOLDERS)
-        val sidebarRoutes = listOf(AppRoute.PLAYLISTS) + libraryRoutes
-        val libraryContent: @Composable (PaddingValues, Int?, () -> Unit) -> Unit =
+        val sidebarTabs = secondaryBottomBarTabs(visibleTabs)
+        val sidebarRoutes = sidebarTabs.mapNotNull { it.standaloneRoute }
+        val libraryContent: @Composable (PaddingValues, Int?, (() -> Unit)?) -> Unit =
             { outerPadding, standaloneSection, onBack ->
                 val split = standaloneSection == null && settings.librarySplitView
                 val section = standaloneSection ?: libraryPagerSelection.selectedPage.takeIf { split }
                 val overview = section == null
-                val libraryPageActive = if (standaloneSection == null) {
-                    currentRoute == AppRoute.ROOT && !showEqualizer && navigationPresentationPage == LIBRARY_TAB_INDEX
-                } else currentRoute == libraryRoutes[standaloneSection]
+                val sectionRoute = standaloneSection?.let(libraryRoutes::get)
+                val libraryPageActive = if (onBack == null) {
+                    currentRoute == AppRoute.ROOT && !showEqualizer &&
+                        if (sectionRoute == null) navigationPresentationTab == BottomBarTab.LIBRARY
+                        else navigationPresentationTab.standaloneRoute == sectionRoute
+                } else currentRoute == sectionRoute
                 val canSearch = section == LIBRARY_ALBUMS_TAB_INDEX || section == LIBRARY_ARTISTS_TAB_INDEX
                 val librarySearchQuery = secondarySearchQuery[section ?: LIBRARY_ALBUMS_TAB_INDEX]
                 var librarySearchVisible by secondarySearchVisible[section ?: LIBRARY_ALBUMS_TAB_INDEX]
@@ -1041,18 +1084,8 @@ fun MeloxApp(
                 }
                 PlayerPage(
                     title = standaloneSection?.let { libraryTabs[it] } ?: libraryTitle,
-                    onTitleDoubleClick = {
-                        previewListState?.requestScrollToItem(0)
-                        pageAlbumsGridState?.requestScrollToItem(0)
-                        pageAlbumsSearchGridState?.requestScrollToItem(0)
-                        pageArtistsListState?.requestScrollToItem(0)
-                        pageArtistsSearchListState?.requestScrollToItem(0)
-                        pageFoldersListState?.requestScrollToItem(0)
-                        pageLibraryScrollBehavior.state.heightOffset = 0f
-                        pageLibraryScrollBehavior.state.contentOffset = 0f
-                    },
                     navigationIcon = {
-                        if (standaloneSection != null) {
+                        if (onBack != null) {
                             IconButton(onClick = onBack) {
                                 Icon(
                                     com.melox.player.ui.component.navigationBackIcon(),
@@ -1064,7 +1097,7 @@ fun MeloxApp(
                     outerPadding = outerPadding,
                     scrollBehavior = pageLibraryScrollBehavior,
                     useSmallTopAppBar = useSmallTopAppBar,
-                    isRootPage = standaloneSection == null,
+                    isRootPage = onBack == null,
                     hasAlphabetIndex = !overview,
                     actions = {
                         if (!overview) {
@@ -1244,60 +1277,62 @@ fun MeloxApp(
                             },
                         )
                     } else {
-                        val detailParent = standaloneSection?.let { libraryRoutes[it] } ?: AppRoute.ROOT
+                        val detailParent = if (onBack == null) AppRoute.ROOT else checkNotNull(sectionRoute)
                         Box(modifier = Modifier.fillMaxSize()) {
                             val renderLibrarySection: @Composable (Int) -> Unit = { libraryPage ->
                                 val showIndex = searchQuery == null &&
                                     (!split || libraryPagerState.currentPage == libraryPage)
                                 when (libraryPage) {
-                                    LIBRARY_ALBUMS_TAB_INDEX -> AlbumLibraryScreen(
-                                        displayedAlbums = if (searchQuery == null) albumPresentation.items else {
-                                            val sorted = sortedAlbums()
-                                            remember(sorted, searchQuery, unknownAlbumName) {
-                                                if (searchQuery.isBlank()) emptyList() else filterAlbums(sorted, searchQuery, unknownAlbumName)
-                                            }
-                                        },
-                                        sectionIndexMap = albumPresentation.sectionIndexMap,
-                                        query = searchQuery.orEmpty(),
-                                        scanStatus = uiState.scanStatus,
-                                        sortConfig = albumPresentation.sortConfig.copy(
-                                            gridStyle = albumSortConfig.gridStyle,
-                                        ),
-                                        onAlbumClick = { album ->
-                                            dismissLibrarySearchFocus()
-                                            standaloneLibraryParent = detailParent
-                                            selectedAlbumKey = album.key
-                                            albumParentRoute = AppRoute.ROOT
-                                            albumParentArtistKey = null
-                                            currentRoute = AppRoute.ALBUM_DETAIL
-                                        },
-                                        scrollBehavior = pageLibraryScrollBehavior,
-                                        gridState = checkNotNull(if (searchQuery != null) pageAlbumsSearchGridState else pageAlbumsGridState),
-                                        contentPadding = contentPadding,
-                                        showIndex = showIndex,
-                                    )
+                                    LIBRARY_ALBUMS_TAB_INDEX -> {
+                                        val albums = rememberLibrarySearch(
+                                            if (searchQuery == null) albumPresentation.items else sortedAlbums(),
+                                            librarySearchQuery, searchQuery, unknownAlbumName,
+                                        ) { album, keyword -> searchMatch(album.name ?: unknownAlbumName, keyword) }
+                                        AlbumLibraryScreen(
+                                            displayedAlbums = albums.displayed,
+                                            sectionIndexMap = albumPresentation.sectionIndexMap,
+                                            query = albums.query,
+                                            scanStatus = uiState.scanStatus,
+                                            sortConfig = albumPresentation.sortConfig.copy(
+                                                gridStyle = albumSortConfig.gridStyle,
+                                            ),
+                                            onAlbumClick = { album ->
+                                                dismissLibrarySearchFocus()
+                                                standaloneLibraryParent = detailParent
+                                                selectedAlbumKey = album.key
+                                                albumParentRoute = AppRoute.ROOT
+                                                albumParentArtistKey = null
+                                                currentRoute = AppRoute.ALBUM_DETAIL
+                                            },
+                                            scrollBehavior = pageLibraryScrollBehavior,
+                                            gridState = checkNotNull(if (searchQuery != null) pageAlbumsSearchGridState else pageAlbumsGridState),
+                                            contentPadding = contentPadding,
+                                            showIndex = showIndex,
+                                        )
+                                    }
 
-                                    LIBRARY_ARTISTS_TAB_INDEX -> ArtistLibraryScreen(
-                                        displayedArtists = if (searchQuery == null) artistPresentation.items else {
-                                            val sorted = sortedArtists()
-                                            remember(sorted, searchQuery, unknownArtistName) {
-                                                if (searchQuery.isBlank()) emptyList() else filterArtists(sorted, searchQuery, unknownArtistName)
-                                            }
-                                        },
-                                        sectionIndexMap = artistPresentation.sectionIndexMap,
-                                        query = searchQuery.orEmpty(),
-                                        scanStatus = uiState.scanStatus,
-                                        sortConfig = artistPresentation.sortConfig,
-                                        onArtistClick = { artist ->
-                                            dismissLibrarySearchFocus()
-                                            standaloneLibraryParent = detailParent
-                                            openTrackArtist(artist)
-                                        },
-                                        scrollBehavior = pageLibraryScrollBehavior,
-                                        listState = checkNotNull(if (searchQuery != null) pageArtistsSearchListState else pageArtistsListState),
-                                        contentPadding = contentPadding,
-                                        showIndex = showIndex,
-                                    )
+                                    LIBRARY_ARTISTS_TAB_INDEX -> {
+                                        val artists = rememberLibrarySearch(
+                                            if (searchQuery == null) artistPresentation.items else sortedArtists(),
+                                            librarySearchQuery, searchQuery, unknownArtistName,
+                                        ) { artist, keyword -> searchMatch(artist.name ?: unknownArtistName, keyword) }
+                                        ArtistLibraryScreen(
+                                            displayedArtists = artists.displayed,
+                                            sectionIndexMap = artistPresentation.sectionIndexMap,
+                                            query = artists.query,
+                                            scanStatus = uiState.scanStatus,
+                                            sortConfig = artistPresentation.sortConfig,
+                                            onArtistClick = { artist ->
+                                                dismissLibrarySearchFocus()
+                                                standaloneLibraryParent = detailParent
+                                                openTrackArtist(artist)
+                                            },
+                                            scrollBehavior = pageLibraryScrollBehavior,
+                                            listState = checkNotNull(if (searchQuery != null) pageArtistsSearchListState else pageArtistsListState),
+                                            contentPadding = contentPadding,
+                                            showIndex = showIndex,
+                                        )
+                                    }
 
                                     LIBRARY_FOLDERS_TAB_INDEX -> FolderLibraryScreen(
                                         displayedFolders = folderPresentation.items,
@@ -1343,6 +1378,221 @@ fun MeloxApp(
                     }
                 }
             }
+        val playlistLibrary: @Composable (Dp, (() -> Unit)?) -> Unit = { bottomPadding, onBack ->
+            val parent = if (onBack == null) AppRoute.ROOT else AppRoute.PLAYLISTS
+            PlaylistLibraryScreen(
+                playlists = displayedPlaylistState.playlists,
+                libraryTracks = uiState.tracks,
+                onImportPlaylist = viewModel::createPlaylist,
+                loaded = displayedPlaylistState.loaded,
+                onMovePlaylists = viewModel::movePlaylists,
+                landscape = windowWidth > windowHeight,
+                bottomContentPadding = bottomPadding,
+                onBack = onBack,
+                onCreatePlaylist = {
+                    if (playlistState.loaded) {
+                        playlistCreateRequest = PlaylistCreateRequest(
+                            tracks = emptyList(), openAfterCreate = true, detailParentRoute = parent,
+                        )
+                    }
+                },
+                onPlaylistClick = { playlist -> openPlaylist(playlist.id, parent) },
+            )
+        }
+        val settingsContent: @Composable (PaddingValues, (() -> Unit)?) -> Unit = { outerPadding, onBack ->
+            PlayerPage(
+                title = settingsTitle,
+                outerPadding = outerPadding,
+                scrollBehavior = settingsScrollBehavior,
+                useSmallTopAppBar = useSmallTopAppBar,
+                isRootPage = onBack == null,
+                navigationIcon = {
+                    if (onBack != null) IconButton(onClick = onBack) {
+                        Icon(com.melox.player.ui.component.navigationBackIcon(), stringResource(R.string.back))
+                    }
+                },
+            ) { contentPadding, scrollBehavior ->
+                SettingsScreen(
+                    defaultHomePage = settings.defaultHomePage,
+                    bottomBarOrder = settings.bottomBarOrder,
+                    bottomBarItemCount = settings.bottomBarItemCount,
+                    trackCount = uiState.tracks.size,
+                    onDefaultHomePageChange = viewModel::setDefaultHomePage,
+                    onOpenThemeSettings = {
+                        themeSettingsListState.requestScrollToItem(0)
+                        themeSettingsScrollBehavior.state.heightOffset = 0f
+                        themeSettingsScrollBehavior.state.contentOffset = 0f
+                        currentRoute = AppRoute.THEME_SETTINGS
+                    },
+                    onOpenLyricsSettings = {
+                        currentRoute = AppRoute.LYRICS_SETTINGS
+                    },
+                    onOpenContentSettings = { currentRoute = AppRoute.CONTENT_SETTINGS },
+                    onOpenAbout = { currentRoute = AppRoute.ABOUT },
+                    onOpenBackup = { currentRoute = AppRoute.BACKUP },
+                    onOpenLaboratory = { currentRoute = AppRoute.LABORATORY },
+                    onOpenPlaybackBehavior = { currentRoute = AppRoute.PLAYBACK_BEHAVIOR },
+                    onOpenAudioOutput = { currentRoute = AppRoute.AUDIO_OUTPUT },
+                    onOpenScanSettings = {
+                        currentRoute = AppRoute.SCAN_SETTINGS
+                    },
+                    onOpenStatistics = {
+                        currentRoute = AppRoute.MUSIC_STATISTICS
+                    },
+                    onOpenListeningStatistics = {
+                        currentRoute = AppRoute.LISTENING_STATISTICS
+                    },
+                    scrollBehavior = scrollBehavior,
+                    contentPadding = contentPadding,
+                )
+            }
+        }
+        val songsContent: @Composable (PaddingValues, (() -> Unit)?) -> Unit = { pageOuterPadding, onBack ->
+            val pageActive = if (onBack == null) {
+                navigationPresentationTab == BottomBarTab.SONGS
+            } else {
+                currentRoute == AppRoute.SONGS
+            }
+            PlayerPage(
+                title = if (songsSelectionMode) {
+                    if (selectedSongUris.isEmpty()) {
+                        stringResource(R.string.selection_choose_songs)
+                    } else {
+                        stringResource(R.string.selection_selected_count, selectedSongUris.size)
+                    }
+                } else {
+                    musicTitle
+                },
+                subtitle = pluralStringResource(
+                    R.plurals.short_song_count, uiState.tracks.size, uiState.tracks.size,
+                ),
+                subtitleVisible = !songsSelectionMode,
+                outerPadding = pageOuterPadding,
+                scrollBehavior = songsScrollBehavior,
+                useSmallTopAppBar = useSmallTopAppBar,
+                isRootPage = onBack == null,
+                hasAlphabetIndex = true,
+                navigationIcon = {
+                    SelectionNavigationIconAnimatedContent(
+                        selectionMode = songsSelectionMode,
+                        onCloseSelection = {
+                            selectedSongUris = emptySet()
+                            songsSelectionMode = false
+                        },
+                        defaultNavigationIcon = {
+                            if (onBack != null) {
+                                IconButton(onClick = onBack) {
+                                    Icon(navigationBackIcon(), stringResource(R.string.back))
+                                }
+                            } else {
+                                ShufflePlayButton(
+                                    enabled = musicPresentation.items.isNotEmpty(),
+                                    onClick = { viewModel.shuffleTracks(musicPresentation.items) },
+                                )
+                            }
+                        },
+                    )
+                },
+                actions = {
+                    val toggleSearch = {
+                        songSearchVisible = !songSearchVisible
+                        songSearchFocused = songSearchVisible
+                    }
+                    val searchInBottomBar = publishLibraryBottomSearchAction(
+                        visible = songSearchVisible,
+                        bottomActionActive = pageActive,
+                        onClick = toggleSearch,
+                    )
+                    SelectionActionsAnimatedContent(
+                        selectionMode = songsSelectionMode,
+                        selectionActions = {
+                            AddSelectedTracksActions(
+                                tracks = musicPresentation.items,
+                                selectedUris = selectedSongUris,
+                                onSelectionChange = { selectedSongUris = it },
+                                onAddToPlaylist = openPlaylistPickerForSelection,
+                                onAddToQueue = viewModel::insertIntoQueue,
+                                onAdded = {
+                                    selectedSongUris = emptySet()
+                                    songsSelectionMode = false
+                                },
+                            )
+                        },
+                        defaultActions = {
+                            if (!searchInBottomBar) {
+                                LibrarySearchButton(visible = songSearchVisible, onClick = toggleSearch)
+                            }
+                            MusicSortButton(
+                                config = musicSortConfig,
+                                onConfigChange = { config ->
+                                    musicSortFieldOrdinal = config.field.ordinal
+                                    musicSortDescending = config.descending
+                                    viewModel.setMusicSortConfig(config)
+                                },
+                            )
+                        },
+                    )
+                },
+                bottomContent = {
+                    LibrarySearchBar(
+                        visible = songSearchVisible,
+                        focused = songSearchFocused,
+                        backEnabled = pageActive,
+                        queryState = songSearchQuery,
+                        label = stringResource(R.string.search_hint),
+                        onFocusedChange = { songSearchFocused = it },
+                        onVisibleChange = { visible ->
+                            songSearchVisible = visible
+                            if (!visible) songSearchFocused = false
+                        },
+                    )
+                },
+            ) { contentPadding, scrollBehavior ->
+                val searchQuery = LocalGlassSearchQuery.current
+                val showingSearch = searchQuery != null
+                val songs = rememberLibrarySearch(
+                    musicPresentation.queueItems, songSearchQuery, searchQuery, songSearchFields,
+                    match = songSearchFields::match,
+                )
+                MusicListScreen(
+                    showLocateAction = !showingSearch,
+                    showIndex = !showingSearch,
+                    showScrollBarWhenUnindexed = !showingSearch,
+                    currentTrackContentUri = compactPlayback.currentItem?.contentUri,
+                    miniPlayerTop = miniPlayerTop,
+                    playerContentBounds = playerContentBounds,
+                    onTrackClick = onSongListTrackClick,
+                    displayedTracks = songs.displayed,
+                    queueTracks = songs.queue,
+                    sectionIndexMap = musicPresentation.queueSectionIndexMap,
+                    scanStatus = uiState.scanStatus,
+                    currentTrackId = currentTrackId,
+                    query = songs.query,
+                    sortConfig = musicPresentation.sortConfig,
+                    onAddToQueue = viewModel::insertIntoQueue,
+                    onAddToPlaylist = { track -> openPlaylistPicker(listOf(track)) },
+                    onGoToAlbum = openTrackAlbum,
+                    artistGroups = uiState.artists,
+                    onGoToArtist = openTrackArtist,
+                    onExternalEditReturned = viewModel::refreshTrackAfterExternalEdit,
+                    showMusicTagEditor = settings.showMusicTagEditor,
+                    showLyricoEditor = settings.showLyricoEditor,
+                    showLunaBeatEditor = settings.showLunaBeatEditor,
+                    showSaltAudioEditor = settings.showSaltAudioEditor,
+                    showSaltAudioAnalyzer = settings.showSaltAudioAnalyzer,
+                    scrollBehavior = scrollBehavior,
+                    listState = if (showingSearch) songsSearchListState else songsListState,
+                    onRefresh = if (settings.songListPullToRefresh && !showingSearch) {
+                        viewModel::scanMusic
+                    } else null,
+                    contentPadding = contentPadding,
+                    selectionMode = songsSelectionMode,
+                    selectedTrackUris = selectedSongUris,
+                    onSelectionChange = { selectedSongUris = it },
+                    onSelectionModeChange = { songsSelectionMode = it },
+                )
+            }
+        }
         val content: @Composable (PaddingValues) -> Unit =
             { outerPadding ->
             FixedPageBackgroundHost(
@@ -1366,32 +1616,41 @@ fun MeloxApp(
                     .overScrollHorizontal()
                     .trackFixedWallpaperMotion(),
                 userScrollEnabled = !(landscape && requestedBottomBarStyle == BottomBarStyle.GLASS) && rootPagerUserScrollEnabled(
-                    selectedPage = playerPagerState.selectedPage,
+                    selectedTab = visibleTabs[playerPagerState.selectedPage],
                     homeRecommendationGestureActive = homeRecommendationGestureActive,
                 ),
                 verticalAlignment = Alignment.Top,
-                // Match the official example: keep every root page ready before navigation.
-                beyondViewportPageCount = ROOT_TAB_COUNT - 1,
+                beyondViewportPageCount = maxOf(
+                    1, pagerState.currentPage - firstVisitedPage, lastVisitedPage - pagerState.currentPage,
+                    kotlin.math.abs(playerPagerState.selectedPage - pagerState.currentPage),
+                ),
                 flingBehavior = PagerDefaults.flingBehavior(
                     state = pagerState,
                     snapAnimationSpec = PlayerPagerNavigationSpringSpec,
                 ),
                 pageNestedScrollConnection = rootPageNestedScroll,
                 overscrollEffect = null,
-                key = { it },
+                key = { visibleTabs[it] },
             ) { page ->
+                Box(rememberRootPageConstraints(pagerState, page), propagateMinConstraints = true) {
                 CompositionLocalProvider(LocalRootPageWallpaperFixed provides true) {
-                when (page) {
-                    HOME_TAB_INDEX -> PlayerPage(
+                when (val tab = visibleTabs[page]) {
+                    BottomBarTab.HOME -> PlayerPage(
                         title = homeTitle,
-                        onTitleDoubleClick = {
-                            homeListState.requestScrollToItem(0)
-                            homeScrollBehavior.state.heightOffset = 0f
-                            homeScrollBehavior.state.contentOffset = 0f
-                        },
                         outerPadding = outerPadding,
                         scrollBehavior = homeScrollBehavior,
                         useSmallTopAppBar = useSmallTopAppBar,
+                        hasAlphabetIndex = true,
+                        actions = {
+                            if (BottomBarTab.SETTINGS !in visibleTabs) {
+                                IconButton(onClick = {
+                                    settingsOpenedFromHome = true
+                                    currentRoute = AppRoute.SETTINGS_HOME
+                                }) {
+                                    Icon(MiuixIcons.Symbol.Settings.toImageVector(), settingsTitle)
+                                }
+                            }
+                        },
                     ) { contentPadding, scrollBehavior ->
                         HomeScreen(
                             tracks = uiState.tracks,
@@ -1440,188 +1699,16 @@ fun MeloxApp(
                         )
                     }
 
-                    SONGS_TAB_INDEX -> PlayerPage(
-                        title = if (songsSelectionMode) {
-                            if (selectedSongUris.isEmpty()) {
-                                stringResource(R.string.selection_choose_songs)
-                            } else {
-                                stringResource(
-                                    R.string.selection_selected_count,
-                                    selectedSongUris.size,
-                                )
-                            }
-                        } else {
-                            musicTitle
-                        },
-                        onTitleDoubleClick = {
-                            songsListState.requestScrollToItem(0)
-                            songsSearchListState.requestScrollToItem(0)
-                            songsScrollBehavior.state.heightOffset = 0f
-                            songsScrollBehavior.state.contentOffset = 0f
-                        },
-                        outerPadding = outerPadding,
-                        scrollBehavior = songsScrollBehavior,
-                        useSmallTopAppBar = useSmallTopAppBar,
-                        hasAlphabetIndex = true,
-                        navigationIcon = {
-                            SelectionNavigationIconAnimatedContent(
-                                selectionMode = songsSelectionMode,
-                                onCloseSelection = {
-                                    selectedSongUris = emptySet()
-                                    songsSelectionMode = false
-                                },
-                                defaultNavigationIcon = {
-                                    ShufflePlayButton(
-                                        enabled = musicPresentation.items.isNotEmpty(),
-                                        onClick = { viewModel.shuffleTracks(musicPresentation.items) },
-                                    )
-                                },
-                            )
-                        },
-                        actions = {
-                            val toggleSearch = {
-                                songSearchVisible = !songSearchVisible
-                                songSearchFocused = songSearchVisible
-                            }
-                            val searchInBottomBar = publishLibraryBottomSearchAction(
-                                visible = songSearchVisible,
-                                bottomActionActive = navigationPresentationPage == SONGS_TAB_INDEX,
-                                onClick = toggleSearch,
-                            )
-                            SelectionActionsAnimatedContent(
-                                selectionMode = songsSelectionMode,
-                                selectionActions = {
-                                    AddSelectedTracksActions(
-                                        tracks = musicPresentation.items,
-                                        selectedUris = selectedSongUris,
-                                        onSelectionChange = { selectedSongUris = it },
-                                        onAddToPlaylist = openPlaylistPickerForSelection,
-                                        onAddToQueue = viewModel::insertIntoQueue,
-                                        onAdded = {
-                                            selectedSongUris = emptySet()
-                                            songsSelectionMode = false
-                                        },
-                                    )
-                                },
-                                defaultActions = {
-                                    if (!searchInBottomBar) {
-                                        LibrarySearchButton(visible = songSearchVisible, onClick = toggleSearch)
-                                    }
-                                    MusicSortButton(
-                                        config = musicSortConfig,
-                                        onConfigChange = { config ->
-                                            musicSortFieldOrdinal = config.field.ordinal
-                                            musicSortDescending = config.descending
-                                            viewModel.setMusicSortConfig(config)
-                                        },
-                                    )
-                                },
-                            )
-                        },
-                        bottomContent = {
-                            LibrarySearchBar(
-                                visible = songSearchVisible,
-                                focused = songSearchFocused,
-                                backEnabled = pagerState.currentPage == SONGS_TAB_INDEX,
-                                queryState = songSearchQuery,
-                                label = stringResource(R.string.search_hint),
-                                onFocusedChange = { songSearchFocused = it },
-                                onVisibleChange = { visible ->
-                                    songSearchVisible = visible
-                                    if (!visible) {
-                                        songSearchFocused = false
-                                    }
-                                },
-                            )
-                        },
-                    ) { contentPadding, scrollBehavior ->
-                        val searchQuery = LocalGlassSearchQuery.current
-                        val showingSearch = searchQuery != null
-                        MusicListScreen(
-                            showLocateAction = !showingSearch,
-                            showIndex = !showingSearch,
-                            currentTrackContentUri = compactPlayback.currentItem?.contentUri,
-                            miniPlayerTop = miniPlayerTop,
-                            playerContentBounds = playerContentBounds,
-                            onTrackClick = onSongListTrackClick,
-                            displayedTracks = if (searchQuery == null) musicPresentation.queueItems else {
-                                remember(musicPresentation.queueItems, searchQuery, songSearchFields) {
-                                    if (searchQuery.isBlank()) emptyList() else filterMusicTracks(musicPresentation.queueItems, searchQuery, songSearchFields)
-                                }
-                            },
-                            queueTracks = musicPresentation.queueItems,
-                            sectionIndexMap = musicPresentation.queueSectionIndexMap,
-                            scanStatus = uiState.scanStatus,
-                            currentTrackId = currentTrackId,
-                            query = searchQuery.orEmpty(),
-                            sortConfig = musicPresentation.sortConfig,
-                            onAddToQueue = viewModel::insertIntoQueue,
-                            onAddToPlaylist = { track ->
-                                openPlaylistPicker(listOf(track))
-                            },
-                            onGoToAlbum = openTrackAlbum,
-                            artistGroups = uiState.artists,
-                            onGoToArtist = openTrackArtist,
-                            onExternalEditReturned =
-                                viewModel::refreshTrackAfterExternalEdit,
-                            showMusicTagEditor = settings.showMusicTagEditor,
-                            showLyricoEditor = settings.showLyricoEditor,
-                            showLunaBeatEditor = settings.showLunaBeatEditor,
-                            showSaltAudioEditor = settings.showSaltAudioEditor,
-                            showSaltAudioAnalyzer = settings.showSaltAudioAnalyzer,
-                            scrollBehavior = scrollBehavior,
-                            listState = if (showingSearch) songsSearchListState else songsListState,
-                            onRefresh = if (settings.songListPullToRefresh && !showingSearch) {
-                                viewModel::scanMusic
-                            } else null,
-                            contentPadding = contentPadding,
-                            selectionMode = songsSelectionMode,
-                            selectedTrackUris = selectedSongUris,
-                            onSelectionChange = { selectedSongUris = it },
-                            onSelectionModeChange = { songsSelectionMode = it },
-                        )
-                    }
+                    BottomBarTab.SONGS -> songsContent(outerPadding, null)
 
-                    LIBRARY_TAB_INDEX -> libraryContent(outerPadding, null, {})
+                    BottomBarTab.LIBRARY -> libraryContent(outerPadding, null, null)
 
-                    SETTINGS_TAB_INDEX -> PlayerPage(
-                        title = settingsTitle,
-                        outerPadding = outerPadding,
-                        scrollBehavior = settingsScrollBehavior,
-                        useSmallTopAppBar = useSmallTopAppBar,
-                    ) { contentPadding, scrollBehavior ->
-                        SettingsScreen(
-                            defaultHomePage = settings.defaultHomePage,
-                            onOpenLaboratory = { currentRoute = AppRoute.LABORATORY },
-                            trackCount = uiState.tracks.size,
-                            onDefaultHomePageChange = viewModel::setDefaultHomePage,
-                            onOpenThemeSettings = {
-                                themeSettingsListState.requestScrollToItem(0)
-                                themeSettingsScrollBehavior.state.heightOffset = 0f
-                                themeSettingsScrollBehavior.state.contentOffset = 0f
-                                currentRoute = AppRoute.THEME_SETTINGS
-                            },
-                            onOpenLyricsSettings = {
-                                currentRoute = AppRoute.LYRICS_SETTINGS
-                            },
-                            onOpenAbout = { currentRoute = AppRoute.ABOUT },
-                            onOpenPlaybackBehavior = { currentRoute = AppRoute.PLAYBACK_BEHAVIOR },
-                            onOpenAudioOutput = { currentRoute = AppRoute.AUDIO_OUTPUT },
-                            onOpenScanSettings = {
-                                currentRoute = AppRoute.SCAN_SETTINGS
-                            },
-                            onOpenStatistics = {
-                                currentRoute = AppRoute.MUSIC_STATISTICS
-                            },
-                            onOpenListeningStatistics = {
-                                currentRoute = AppRoute.LISTENING_STATISTICS
-                            },
-                            scrollBehavior = scrollBehavior,
-                            contentPadding = contentPadding,
-                        )
-                    }
+                    BottomBarTab.SETTINGS -> settingsContent(outerPadding, null)
+                    BottomBarTab.PLAYLISTS -> playlistLibrary(outerPadding.calculateBottomPadding(), null)
+                    BottomBarTab.ALBUMS, BottomBarTab.ARTISTS, BottomBarTab.FOLDERS ->
+                        libraryContent(outerPadding, libraryRoutes.indexOf(tab.standaloneRoute), null)
 
-                    else -> Unit
+                }
                 }
                 }
             }
@@ -1646,6 +1733,7 @@ fun MeloxApp(
             playlistParentRoute,
             selectedPlaylistId,
             standaloneLibraryParent,
+            settingsOpenedFromHome,
         ) {
             val root = AppNavDestination(AppRoute.ROOT, depth = 0)
             val playlistStack = buildList {
@@ -1660,8 +1748,8 @@ fun MeloxApp(
                 AppRoute.PLAYLIST_DETAIL -> playlistStack
                 else -> listOf(root, AppNavDestination(standaloneLibraryParent, depth = 1))
             }
-            when {
-                currentRoute == AppRoute.ROOT || currentRoute == AppRoute.BACKUP -> listOf(root)
+            val destinations = when {
+                currentRoute == AppRoute.ROOT -> listOf(root)
                 currentRoute == AppRoute.INTERNAL_STORAGE -> buildList {
                     addAll(libraryParentStack)
                     add(AppNavDestination(AppRoute.INTERNAL_STORAGE, contentKey = INTERNAL_STORAGE_ROOT, depth = size))
@@ -1728,7 +1816,8 @@ fun MeloxApp(
                         depth = 2,
                     ),
                 )
-                currentRoute == AppRoute.MAIN_BACKGROUND -> listOf(
+                currentRoute == AppRoute.MAIN_BACKGROUND ||
+                    currentRoute == AppRoute.PLAYBACK_STYLE_SETTINGS -> listOf(
                     root,
                     AppNavDestination(AppRoute.THEME_SETTINGS, depth = 1),
                     AppNavDestination(currentRoute, depth = 2),
@@ -1759,6 +1848,10 @@ fun MeloxApp(
                     ),
                 )
             }
+            if (settingsOpenedFromHome && currentRoute != AppRoute.ROOT && currentRoute != AppRoute.SETTINGS_HOME) {
+                listOf(root, AppNavDestination(AppRoute.SETTINGS_HOME, depth = 1)) +
+                    destinations.drop(1).map { it.copy(depth = it.depth + 1) }
+            } else destinations
         }
         val desiredNavBackStack = if (showEqualizer) {
             baseNavBackStack + AppNavDestination(AppRoute.EQUALIZER, depth = baseNavBackStack.size)
@@ -1804,7 +1897,10 @@ fun MeloxApp(
                 currentRoute = AppRoute.SCAN_SETTINGS
             } else if (currentRoute == AppRoute.LYRICS_INTERFACE) {
                 currentRoute = AppRoute.LYRICS_SETTINGS
-            } else if (currentRoute == AppRoute.MAIN_BACKGROUND) {
+            } else if (
+                currentRoute == AppRoute.MAIN_BACKGROUND ||
+                currentRoute == AppRoute.PLAYBACK_STYLE_SETTINGS
+            ) {
                 currentRoute = AppRoute.THEME_SETTINGS
             } else if (currentRoute == AppRoute.SPONSOR) {
                 currentRoute = AppRoute.ABOUT
@@ -1816,7 +1912,8 @@ fun MeloxApp(
             } else {
                 currentRoute = when (currentRoute) {
                     AppRoute.ALBUM_DETAIL, AppRoute.ARTIST_DETAIL, AppRoute.FOLDER_DETAIL -> standaloneLibraryParent
-                    else -> AppRoute.ROOT
+                    AppRoute.SETTINGS_HOME -> AppRoute.ROOT
+                    else -> if (settingsOpenedFromHome) AppRoute.SETTINGS_HOME else AppRoute.ROOT
                 }
             }
             // Miuix consumes the pop synchronously before releasing predictive gesture ownership.
@@ -1854,6 +1951,7 @@ fun MeloxApp(
                 }
                 showEqualizer = false
                 returnToPlayerFromEqualizer = false
+                settingsOpenedFromHome = false
                 if (navBackStack.size > 1) navBackStack.subList(1, navBackStack.size).clear()
                 currentRoute = AppRoute.ROOT
             }
@@ -1895,6 +1993,7 @@ fun MeloxApp(
                 customBackgroundBlurPreview ?: settings.customBackgroundBlurPercent,
             ),
             LocalSongListArtworkVisible provides settings.showSongListArtwork,
+            LocalAllowRectangularSongListArtwork provides settings.allowRectangularSongListArtwork,
             LocalSongListFileNameVisible provides settings.showSongListFileName,
             LocalSongListDurationVisible provides settings.showSongListDuration,
             LocalCustomBackgroundDimAlpha provides
@@ -1910,23 +2009,27 @@ fun MeloxApp(
             ),
             LocalLongNoteGlowEnabled provides settings.lyricLongNoteGlowEnabled,
         ) {
+            val rootContainerColor = rootPageContainerColor()
+            val opaqueRoot = rootContainerColor.isUnspecified
             FixedPageBackgroundHost(
                 modifier = Modifier.fillMaxSize(),
                 refreshSignal = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                opaqueContent = opaqueRoot,
             ) {
-            val bottomSheetBackdrop = rememberBlurBackdrop()
+            val bottomSheetBackdrop = rememberBlurBackdrop(opaqueContent = opaqueRoot)
             val overlayBackdropConsumers = remember { mutableStateMapOf<Any, Unit>() }
-            val useBottomSearch = requestedBottomBarStyle == BottomBarStyle.GLASS && !landscape
+        val useBottomSearch = requestedBottomBarStyle == BottomBarStyle.GLASS &&
+            !landscape && settings.bottomBarItemCount == 4
             // Overlay content is composed by the root popup host.
             CompositionLocalProvider(
                 LocalGlassMenus provides glassMenus,
                 LocalBottomSheetBlurBackdrop provides bottomSheetBackdrop,
                 LocalRootOverlayBackdropConsumers provides overlayBackdropConsumers,
-                LocalBottomSearchActions provides bottomSearchActions.takeIf { useBottomSearch },
+            LocalBottomSearchActions provides bottomSearchActions.takeIf { useBottomSearch },
             ) {
                 Scaffold(
                     modifier = Modifier.customPageBackground(),
-                    containerColor = rootPageContainerColor(),
+                    containerColor = rootContainerColor,
                     popupHost = {
                         GlassMenuLayer(glassMenus)
                         MiuixPopupHost()
@@ -1935,7 +2038,8 @@ fun MeloxApp(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .captureRootOverlayBackdrop(bottomSheetBackdrop) { menuOwnsBack },
+                        .captureRootOverlayBackdrop(bottomSheetBackdrop) { menuOwnsBack }
+                        .then(if (opaqueRoot) Modifier.background(MiuixTheme.colorScheme.surface) else Modifier),
                 ) {
                     val searchDestination = desiredNavBackStack.lastOrNull()?.entryContentKey()
                     val currentSearchAction = bottomSearchActions.values.firstOrNull {
@@ -1944,11 +2048,15 @@ fun MeloxApp(
                     val globalSearchLabel = stringResource(R.string.music_search_hint)
                     val glassSearchPage = LocalGlassSearchPage.current
                     val openGlobalSongSearch = {
-                        onNavigationTabSelected(SONGS_TAB_INDEX)
+                        val songsTab = visibleTabs.indexOf(BottomBarTab.SONGS)
+                        if (songsTab >= 0) onNavigationTabSelected(songsTab)
+                        else currentRoute = AppRoute.SONGS
                         songSearchVisible = true
                         songSearchFocused = true
                     }
-                    val globalSearchAction = remember(searchDestination, globalSearchLabel, glassSearchPage) {
+                    val globalSearchAction = remember(
+                        searchDestination, globalSearchLabel, glassSearchPage, visibleTabs,
+                    ) {
                         BottomSearchAction(
                             owner = searchDestination ?: AppRoute.ROOT,
                             active = mutableStateOf(true),
@@ -1979,20 +2087,18 @@ fun MeloxApp(
                             searchExpanded = effectiveSearchAction?.expanded?.value == true,
                             searchOpen = effectiveSearchAction?.searchOpen?.value == true,
                             selectedTab = playerPagerState.selectedPage,
+                            visibleTabs = visibleTabs,
                             onTabSelected = onNavigationTabSelected,
-                            sidebarShortcutItems = listOf(
-                                NavigationItem(stringResource(R.string.home_playlists_title), MiuixIcons.Symbol.Item.toImageVector()),
-                                NavigationItem(albumsTitle, MiuixIcons.Symbol.Album2.toImageVector()),
-                                NavigationItem(artistsTitle, MiuixIcons.Symbol.AccountsSync.toImageVector()),
-                                NavigationItem(foldersTitle, MiuixIcons.Symbol.FolderFill.toImageVector()),
-                            ),
+                            sidebarShortcutItems = rootNavigationItems(sidebarTabs),
                             selectedSidebarShortcut = sidebarSelection,
-                            selectedSidebarPrimaryTab = sidebarShortcutPrimaryPage(sidebarSelection?.let { sidebarRoutes[it] }),
+                            selectedSidebarPrimaryTab = sidebarShortcutPrimaryTab(sidebarSelection?.let { sidebarRoutes[it] })
+                                ?.let(visibleTabs::indexOf)?.takeIf { it >= 0 },
                             onSidebarShortcutSelected = { index ->
                                 val target = sidebarRoutes[index]
                                 val librarySection = libraryRoutes.indexOf(target)
-                                if (settings.librarySplitView && librarySection >= 0) {
-                                    onNavigationTabSelected(LIBRARY_TAB_INDEX)
+                                val libraryTab = visibleTabs.indexOf(BottomBarTab.LIBRARY)
+                                if (settings.librarySplitView && librarySection >= 0 && libraryTab >= 0) {
+                                    onNavigationTabSelected(libraryTab)
                                     libraryPagerSelection.snapToPage(librarySection)
                                 } else {
                                     Snapshot.withMutableSnapshot {
@@ -2001,6 +2107,7 @@ fun MeloxApp(
                                         }
                                         showEqualizer = false
                                         returnToPlayerFromEqualizer = false
+                                        settingsOpenedFromHome = false
                                         currentRoute = target
                                     }
                                 }
@@ -2033,6 +2140,7 @@ fun MeloxApp(
                             miniPlayer = { chrome ->
                                 MiniPlayerHost(
                                     viewModel = viewModel,
+                                    compactPlayback = compactPlaybackState,
                                     artworkState = miniArtworkState,
                                     circularArtwork = settings.circularArtwork,
                                     squareArtwork = squarePlayerArtwork,
@@ -2203,6 +2311,25 @@ fun MeloxApp(
                                                     modifier = Modifier.fillMaxSize(),
                                                 ) {
                                                     when (route.route) {
+                                                    AppRoute.PLAYBACK_STYLE_SETTINGS ->
+                                                        PlaybackStyleSettingsScreen(
+                                                            settings = settings,
+                                                            currentItem = artworkItem,
+                                                            bottomContentPadding = routeBottomPadding,
+                                                            listState = rememberLazyListState(),
+                                                            scrollBehavior = MiuixScrollBehavior(),
+                                                            onBack = navigateBack,
+                                                            onPlaybackBackgroundStyleChange =
+                                                                viewModel::setPlaybackBackgroundStyle,
+                                                            onDynamicFlowStyleChange = viewModel::setDynamicFlowStyle,
+                                                            onAllowRectangularImmersiveArtworkChange =
+                                                                viewModel::setAllowRectangularImmersiveArtwork,
+                                                            onImmersiveBackgroundStyleChange = viewModel::setImmersiveBackgroundStyle,
+                                                            onCoverShapeChange = viewModel::setCoverShape,
+                                                            onArtworkFlipAnimationChange =
+                                                                viewModel::setArtworkFlipAnimation,
+                                                        )
+
                                                     AppRoute.INTERFACE_STYLE, AppRoute.THEME_SETTINGS ->
                                                         ThemeSettingsScreen(
                                                             settings = settings,
@@ -2222,16 +2349,14 @@ fun MeloxApp(
                                                                 viewModel::setDynamicColorEnabled,
                                                             onDynamicColorSourceChange =
                                                                 viewModel::setDynamicColorSource,
-                                                            onPlaybackBackgroundStyleChange =
-                                                                viewModel::setPlaybackBackgroundStyle,
-                                                            onDynamicFlowStyleChange =
-                                                                viewModel::setDynamicFlowStyle,
-                                                            onCoverShapeChange =
-                                                                viewModel::setCoverShape,
-                                                            onArtworkFlipAnimationChange =
-                                                                viewModel::setArtworkFlipAnimation,
+                                                            onOpenPlaybackStyle = {
+                                                                currentRoute = AppRoute.PLAYBACK_STYLE_SETTINGS
+                                                            },
+                                                            onKeepPlayerScreenOnChange = viewModel::setKeepPlayerScreenOn,
                                                             onShowSongListArtworkChange =
                                                                 viewModel::setShowSongListArtwork,
+                                                            onAllowRectangularSongListArtworkChange =
+                                                                viewModel::setAllowRectangularSongListArtwork,
                                                             onShowSongListFileNameChange =
                                                                 viewModel::setShowSongListFileName,
                                                             onShowSongListDurationChange =
@@ -2295,10 +2420,29 @@ fun MeloxApp(
                                                                 viewModel::setShowMiniPlayerLyrics,
                                                             onShowArtworkLyricsChange =
                                                                 viewModel::setShowArtworkLyrics,
+                                                            onArtworkLyricTextSizeChange = viewModel::setArtworkLyricTextSize,
+                                                            onShowNotificationLyricsChange = viewModel::setShowNotificationLyrics,
                                                             onShowDesktopLyricsChange =
                                                                 viewModel::setShowDesktopLyrics,
+                                                            onDesktopLyricsDisplayChange = viewModel::setDesktopLyricsDisplay,
+                                                            onHideDesktopLyricsWhenPausedChange = viewModel::setHideDesktopLyricsWhenPaused,
+                                                            onHideDesktopLyricsWithoutLyricsChange = viewModel::setHideDesktopLyricsWithoutLyrics,
                                                             onDesktopLyricsLockedChange =
                                                                 viewModel::setDesktopLyricsLocked,
+                                                            onOpenLyricsInterface = {
+                                                                currentRoute = AppRoute.LYRICS_INTERFACE
+                                                            },
+                                                        )
+
+                                                    AppRoute.CONTENT_SETTINGS ->
+                                                        ContentSettingsScreen(
+                                                            settings = settings,
+                                                            bottomContentPadding = routeBottomPadding,
+                                                            listState = rememberLazyListState(),
+                                                            scrollBehavior = MiuixScrollBehavior(),
+                                                            onBack = navigateBack,
+                                                            onBottomBarOrderChange = viewModel::setBottomBarOrder,
+                            onBottomBarItemCountChange = viewModel::setBottomBarItemCount,
                                                             onShowMusicTagEditorChange =
                                                                 viewModel::setShowMusicTagEditor,
                                                             onShowLyricoEditorChange =
@@ -2309,9 +2453,6 @@ fun MeloxApp(
                                                                 viewModel::setShowSaltAudioEditor,
                                                             onShowSaltAudioAnalyzerChange =
                                                                 viewModel::setShowSaltAudioAnalyzer,
-                                                            onOpenLyricsInterface = {
-                                                                currentRoute = AppRoute.LYRICS_INTERFACE
-                                                            },
                                                         )
 
                                                     AppRoute.LYRICS_INTERFACE -> {
@@ -2332,6 +2473,7 @@ fun MeloxApp(
                                                                 viewModel::setShowLyricsTranslation,
                                                             onShowLyricsRomanizationChange =
                                                                 viewModel::setShowLyricsRomanization,
+                                                            onAutoLyricsReadingChange = viewModel::setAutoLyricsReading,
                                                             onLyricsTranslationLanguageChange =
                                                                 viewModel::setLyricsTranslationLanguage,
                                                             onLyricFontScaleChange =
@@ -2472,6 +2614,7 @@ fun MeloxApp(
                                                                     settings.trackTransition,
                                                                     viewModel::setTrackTransitionMode,
                                                                     viewModel::setCrossfadeSeconds,
+                                                                    viewModel::setSmartTransitionOnRepeatOne,
                                                                 )
                                                             },
                                                         )
@@ -2484,6 +2627,8 @@ fun MeloxApp(
                                                         scrollBehavior = MiuixScrollBehavior(),
                                                         onBack = navigateBack,
                                                         onAutoPlayOnStartChange = viewModel::setAutoPlayOnStart,
+                                                        onPreviousTrackRestartsChange = viewModel::setPreviousTrackRestarts,
+                                                        onStartPlaybackFromBeginningChange = viewModel::setStartPlaybackFromBeginning,
                                                         onTerminateOnTaskRemovedChange = viewModel::setTerminateOnTaskRemoved,
                                                         onShowNotificationPlaybackModeButtonChange =
                                                             viewModel::setShowNotificationPlaybackModeButton,
@@ -2507,7 +2652,23 @@ fun MeloxApp(
                                                         },
                                                     )
 
-                                                    AppRoute.BACKUP -> Unit
+                                                    AppRoute.BACKUP -> {
+                                                        val backupState by viewModel.backupState.collectAsStateWithLifecycle()
+                                                        BackupScreen(
+                                                            state = backupState,
+                                                            bottomContentPadding = routeBottomPadding,
+                                                            onBack = navigateBack,
+                                                            onSetLocation = { viewModel.setBackupLocation(it) },
+                                                            onCheckLocation = viewModel::refreshBackupLocation,
+                                                            onBackup = { viewModel.backup() },
+                                                            onPreviewRestore = { viewModel.previewRestore(it) },
+                                                            onRestore = viewModel::restoreBackup,
+                                                            onShareScanFolder = viewModel::grantBackupScanFolder,
+                                                            onPreviewCleanup = { viewModel.previewMissingSongs() },
+                                                            onCleanup = viewModel::clearMissingSongs,
+                                                            onDismissDialog = viewModel::dismissBackupDialog,
+                                                        )
+                                                    }
 
                                                     AppRoute.SPONSOR -> SponsorScreen(
                                                         bottomContentPadding = routeBottomPadding,
@@ -2762,33 +2923,9 @@ fun MeloxApp(
 
                                                     AppRoute.ALBUMS, AppRoute.ARTISTS, AppRoute.FOLDERS ->
                                                         libraryContent(outerPadding, libraryRoutes.indexOf(route.route), navigateBack)
-                                                    AppRoute.PLAYLISTS ->
-                                                        PlaylistLibraryScreen(
-                                                            playlists = displayedPlaylistState.playlists,
-                                                            loaded = displayedPlaylistState.loaded,
-                                                            onMovePlaylists = viewModel::movePlaylists,
-                                                            landscape = windowWidth > windowHeight,
-                                                            bottomContentPadding =
-                                                                routeBottomPadding,
-                                                            onBack = navigateBack,
-                                                            onCreatePlaylist = {
-                                                                if (playlistState.loaded) {
-                                                                    playlistCreateRequest =
-                                                                        PlaylistCreateRequest(
-                                                                            tracks = emptyList(),
-                                                                            openAfterCreate = true,
-                                                                            detailParentRoute =
-                                                                                AppRoute.PLAYLISTS,
-                                                                        )
-                                                                }
-                                                            },
-                                                            onPlaylistClick = { playlist ->
-                                                                openPlaylist(
-                                                                    playlist.id,
-                                                                    AppRoute.PLAYLISTS,
-                                                                )
-                                                            },
-                                                        )
+                                                    AppRoute.PLAYLISTS -> playlistLibrary(routeBottomPadding, navigateBack)
+                                                    AppRoute.SONGS -> songsContent(outerPadding, navigateBack)
+                                                    AppRoute.SETTINGS_HOME -> settingsContent(outerPadding, navigateBack)
 
                                                     AppRoute.PLAYLIST_DETAIL -> {
                                                         val playlist = remember(
@@ -2909,9 +3046,11 @@ fun MeloxApp(
                         } else playbackArtworkColor
                         FullPlayerHost(
                             viewModel = viewModel,
+                            compactPlayback = compactPlaybackState,
                             artworkState = artworkState,
                             onArtworkDisplaySizeChanged = { artworkDisplaySizePx = it },
                             coverShape = settings.coverShape,
+                            allowRectangularImmersiveArtwork = settings.allowRectangularImmersiveArtwork,
                             tracks = uiState.tracks,
                             artistGroups = uiState.artists,
                             playbackBackgroundStyle =
@@ -2951,8 +3090,10 @@ fun MeloxApp(
                             immersiveMode = settings.immersiveMode,
                             showLyricsTranslation = settings.showLyricsTranslation,
                             showLyricsRomanization = settings.showLyricsRomanization,
+                            autoLyricsReading = settings.autoLyricsReading,
                             lyricsTranslationLanguage = settings.lyricsTranslationLanguage,
                             showArtworkLyrics = settings.showArtworkLyrics,
+                            artworkLyricTextSizeSp = settings.artworkLyricTextSizeSp,
                             showMusicTagEditor = settings.showMusicTagEditor,
                             showLyricoEditor = settings.showLyricoEditor,
                             showLunaBeatEditor = settings.showLunaBeatEditor,
@@ -3088,9 +3229,11 @@ fun MeloxApp(
                         enabled = sharedPlayerArtworkEnabled,
                         circularArtwork = settings.circularArtwork,
                         squareArtwork = squarePlayerArtwork,
+                        fitImmersiveLyricsArtwork = settings.allowRectangularImmersiveArtwork,
                     )
                 QueueSheetHost(
                     viewModel = viewModel,
+                    playback = compactPlaybackState,
                     show = showQueue,
                     onDismiss = { showQueue = false },
                 )
@@ -3118,11 +3261,11 @@ fun MeloxApp(
                             playlist != null &&
                             viewModel.addTracksToPlaylist(playlistId, tracks)
                         ) {
-                            Toast.makeText(
+                            showToast(
                                 context,
                                 resources.getString(R.string.playlist_added_to, playlist.name),
                                 Toast.LENGTH_SHORT,
-                            ).show()
+                            )
                             playlistPickerTracks = null
                             val onAdded = playlistPickerOnAdded
                             playlistPickerOnAdded = null

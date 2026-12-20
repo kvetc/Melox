@@ -19,7 +19,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
-import com.melox.player.model.DefaultHomePage
+import com.melox.player.model.BottomBarTab
+import com.melox.player.model.defaultHomePageChoices
+import com.melox.player.ui.rootNavigationItems
 import com.melox.player.ui.locale.AppLanguage
 import com.melox.player.ui.locale.currentAppLanguage
 import com.melox.player.ui.locale.setAppLanguage
@@ -33,15 +35,19 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 fun SettingsScreen(
-    defaultHomePage: DefaultHomePage,
-    onOpenLaboratory: () -> Unit,
+    defaultHomePage: BottomBarTab,
+    bottomBarOrder: List<BottomBarTab>,
+    bottomBarItemCount: Int,
     trackCount: Int,
-    onDefaultHomePageChange: (DefaultHomePage) -> Unit,
+    onDefaultHomePageChange: (BottomBarTab) -> Unit,
     onOpenThemeSettings: () -> Unit,
     onOpenLyricsSettings: () -> Unit,
+    onOpenContentSettings: () -> Unit,
     onOpenPlaybackBehavior: () -> Unit,
     onOpenAudioOutput: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenLaboratory: () -> Unit,
     onOpenScanSettings: () -> Unit,
     onOpenStatistics: () -> Unit,
     onOpenListeningStatistics: () -> Unit,
@@ -66,18 +72,21 @@ fun SettingsScreen(
                 LanguagePreference()
                 DefaultHomePagePreference(
                     selectedPage = defaultHomePage,
+                    availablePages = bottomBarOrder.defaultHomePageChoices(bottomBarItemCount),
                     onSelectedPageChange = onDefaultHomePageChange,
                 )
                 ArrowPreference(
                     title = stringResource(R.string.settings_theme_settings_title),
-                    summary = stringResource(R.string.settings_theme_settings_summary),
                     onClick = onOpenThemeSettings,
                 )
                 ArrowPreference(
                     title = stringResource(R.string.settings_lyrics_entry_title),
                     onClick = onOpenLyricsSettings,
                 )
-
+                ArrowPreference(
+                    title = stringResource(R.string.settings_content_title),
+                    onClick = onOpenContentSettings,
+                )
             }
         }
         item(key = "music_library_title") {
@@ -129,6 +138,10 @@ fun SettingsScreen(
         item(key = "other") {
             SettingsCard {
                 ArrowPreference(
+                    title = stringResource(R.string.backup_title),
+                    onClick = onOpenBackup,
+                )
+                ArrowPreference(
                     title = stringResource(R.string.settings_laboratory_title),
                     onClick = onOpenLaboratory,
                 )
@@ -143,20 +156,17 @@ fun SettingsScreen(
 
 @Composable
 private fun DefaultHomePagePreference(
-    selectedPage: DefaultHomePage,
-    onSelectedPageChange: (DefaultHomePage) -> Unit,
+    selectedPage: BottomBarTab,
+    availablePages: List<BottomBarTab>,
+    onSelectedPageChange: (BottomBarTab) -> Unit,
 ) {
-    val pages = listOf(
-        DefaultHomePage.HOME to stringResource(R.string.navigation_home),
-        DefaultHomePage.SONGS to stringResource(R.string.navigation_music),
-        DefaultHomePage.LIBRARY to stringResource(R.string.navigation_library),
-    )
+    val pageItems = rootNavigationItems(availablePages)
     OverlayDropdownPreference(
-        items = pages.map { it.second },
-        selectedIndex = pages.indexOfFirst { it.first == selectedPage }.coerceAtLeast(0),
+        items = pageItems.map { it.label },
+        selectedIndex = availablePages.indexOf(selectedPage).coerceAtLeast(0),
         title = stringResource(R.string.settings_default_home_title),
         onSelectedIndexChange = { index ->
-            pages.getOrNull(index)?.first?.let(onSelectedPageChange)
+            availablePages.getOrNull(index)?.let(onSelectedPageChange)
         },
     )
 }

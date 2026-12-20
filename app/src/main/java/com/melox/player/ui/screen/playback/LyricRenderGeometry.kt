@@ -58,6 +58,31 @@ internal fun lyricLayerOutsets(bounds: Rect, width: Float, height: Float, densit
 
 internal fun lyricForegroundFadeWidthPx(fontSizePx: Float): Float = fontSizePx.coerceIn(1f, 36f)
 
+internal fun lyricWaitingDotSizeSp(fontSizeSp: Float): Float =
+    (fontSizeSp - 6f).coerceAtLeast(0f) * (2f / 3f)
+
+internal fun lyricWaitingDotsCenterFromNextTop(lineHeightPx: Int, bottomPaddingPx: Int): Float =
+    -bottomPaddingPx - lineHeightPx * 0.5f
+
+internal fun lyricWaitingRevealBounds(diameter: Float, progress: Float, fadeWidthPx: Float): LyricFadeBounds {
+    val width = 3f * diameter
+    return when {
+        progress <= 0f -> LyricFadeBounds(0f, 0f)
+        progress >= 1f -> LyricFadeBounds(width, width)
+        else -> lyricFadeBounds(0f, width, width * progress, fadeWidthPx)
+    }
+}
+
+/** Preserve the shaped glyph centers and only synthesize cells when a row has fewer than three. */
+internal fun lyricWaitingDotCenters(glyphCenters: List<Float>, firstCellCenter: Float, cellAdvance: Float): List<Float> {
+    val edge = if (cellAdvance < 0f) glyphCenters.minOrNull() else glyphCenters.maxOrNull()
+    return List(3) { index ->
+        glyphCenters.getOrNull(index) ?: if (edge != null) {
+            edge + (index - glyphCenters.lastIndex) * cellAdvance
+        } else firstCellCenter + index * cellAdvance
+    }
+}
+
 // Preserve the previous 4 px lift at the common 24 sp / 3x density while scaling typography.
 internal fun lyricEffectGeometryScale(fontSizePx: Float): Float = (fontSizePx / 72f).coerceAtLeast(0f)
 
@@ -77,13 +102,18 @@ internal data class LyricTimedDistance(
 /** One clock follows the original timing tags through the shaped paragraph's advances. */
 internal class LyricParagraphClock(private val spans: List<LyricTimedDistance>) {
     private val cursor = LyricTimingCursor(
-        spans.map { it.startTimeMs }.toLongArray(), spans.map { it.endTimeMs }.toLongArray(),
+        LongArray(spans.size) { spans[it].startTimeMs }, LongArray(spans.size) { spans[it].endTimeMs },
     )
 
     fun distanceAt(positionMs: Long): Float {
         val span = spans.getOrNull(cursor.indexAt(positionMs)) ?: return spans.lastOrNull()?.end ?: 0f
         return span.start + (span.end - span.start) *
             lyricIntervalProgress(positionMs, span.startTimeMs, span.endTimeMs)
+    }
+
+    fun highlightSampleTime(positionMs: Long): Long {
+        val span = spans.getOrNull(cursor.indexAt(positionMs)) ?: return positionMs
+        return if (positionMs < span.startTimeMs) span.startTimeMs - 1L else positionMs
     }
 
     fun progressBetween(positionMs: Long, start: Float, end: Float): Float {
@@ -228,6 +258,10 @@ internal fun lyricGlyphRevealProgress(left: Float, right: Float, fade: LyricFade
 
 internal fun lyricRevealFloatOffset(progress: Float): Float =
     -LYRIC_FLOAT_MAX_OFFSET_PX * (1f - cos(progress.coerceIn(0f, 1f) * Math.PI).toFloat()) / 2f
+
+/** Main glyphs scale about their bottom edge. The reading follows the transformed top. */
+internal fun lyricReadingLift(rise: Float, height: Float, scale: Float, strength: Float): Float =
+    (rise - height * (scale - 1f)) * strength
 
 /** Include rest and maximum transformed coverage, independently of list layout spacing. */
 internal fun lyricGlyphVisualBounds(bounds: Rect, pivot: Offset, maxScale: Float, liftPx: Float): Rect {

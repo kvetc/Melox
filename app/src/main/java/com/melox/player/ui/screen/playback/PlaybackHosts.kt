@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -28,6 +29,7 @@ import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.CoverShape
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.model.PlaybackUiState
+import com.melox.player.model.withoutPosition
 import com.melox.player.ui.MiniPlayerChrome
 import com.melox.player.ui.component.animation.InteractiveHighlight
 import com.melox.player.ui.component.library.currentPlaceholderArtworkPalette
@@ -43,9 +45,11 @@ import com.melox.player.ui.viewmodel.MeloxViewModel
 @Composable
 internal fun FullPlayerHost(
     viewModel: MeloxViewModel,
+    compactPlayback: State<PlaybackUiState>,
     artworkState: ArtworkTransitionState<Bitmap>,
     onArtworkDisplaySizeChanged: (Int) -> Unit,
     coverShape: CoverShape,
+    allowRectangularImmersiveArtwork: Boolean,
     tracks: List<MusicTrack>,
     artistGroups: List<ArtistGroup>,
     playbackBackgroundStyle: PlaybackBackgroundStyle,
@@ -69,8 +73,10 @@ internal fun FullPlayerHost(
     immersiveMode: Boolean,
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
+    autoLyricsReading: Boolean,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     showArtworkLyrics: Boolean,
+    artworkLyricTextSizeSp: Int,
     showMusicTagEditor: Boolean,
     showLyricoEditor: Boolean,
     showLunaBeatEditor: Boolean,
@@ -109,16 +115,10 @@ internal fun FullPlayerHost(
     val playbackState = if (playerActive || recordInPlace || drawInPlace) {
         viewModel.playbackState.collectAsStateWithLifecycle()
     } else {
-        viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+        compactPlayback
     }
     val playback by remember(playbackState) {
-        derivedStateOf(structuralEqualityPolicy()) {
-            playbackState.value.copy(
-                positionMs = 0L,
-                positionUpdateElapsedRealtimeMs = 0L,
-                bufferedPositionMs = 0L,
-            )
-        }
+        derivedStateOf(structuralEqualityPolicy()) { playbackState.value.withoutPosition() }
     }
     val lyrics by viewModel.lyricsState.collectAsStateWithLifecycle()
     val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
@@ -135,6 +135,7 @@ internal fun FullPlayerHost(
         artworkState = artworkState,
         onArtworkDisplaySizeChanged = onArtworkDisplaySizeChanged,
         coverShape = coverShape,
+        allowRectangularImmersiveArtwork = allowRectangularImmersiveArtwork,
         currentTrack = currentTrack,
         lyrics = lyrics,
         playbackBackgroundStyle = playbackBackgroundStyle,
@@ -159,8 +160,10 @@ internal fun FullPlayerHost(
         onImmersiveModeChange = viewModel::setImmersiveMode,
         showLyricsTranslation = showLyricsTranslation,
         showLyricsRomanization = showLyricsRomanization,
+        autoLyricsReading = autoLyricsReading,
         lyricsTranslationLanguage = lyricsTranslationLanguage,
         showArtworkLyrics = showArtworkLyrics,
+        artworkLyricTextSizeSp = artworkLyricTextSizeSp,
         onLyricFontScaleChange = viewModel::setLyricFontScale,
         onLyricFontWeightChange = viewModel::setLyricFontWeight,
         onLyricAnimationModeChange = viewModel::setLyricAnimationMode,
@@ -172,6 +175,7 @@ internal fun FullPlayerHost(
         onHideControlsOnLyricsChange = viewModel::setHideControlsOnLyrics,
         onShowLyricsTranslationChange = viewModel::setShowLyricsTranslation,
         onShowLyricsRomanizationChange = viewModel::setShowLyricsRomanization,
+        onAutoLyricsReadingChange = viewModel::setAutoLyricsReading,
         onLyricsTranslationLanguageChange = viewModel::setLyricsTranslationLanguage,
         onDismiss = onDismiss,
         onOpenEqualizer = onOpenEqualizer,
@@ -194,6 +198,7 @@ internal fun FullPlayerHost(
                 uiState.settings.trackTransition,
                 viewModel::setTrackTransitionMode,
                 viewModel::setCrossfadeSeconds,
+                viewModel::setSmartTransitionOnRepeatOne,
             )
         },
         onStartSleepTimer = viewModel::startSleepTimer,
@@ -239,6 +244,7 @@ internal fun FullPlayerHost(
 @Composable
 internal fun MiniPlayerHost(
     viewModel: MeloxViewModel,
+    compactPlayback: State<PlaybackUiState>,
     artworkState: ArtworkTransitionState<Bitmap>,
     circularArtwork: Boolean,
     squareArtwork: Boolean,
@@ -270,7 +276,7 @@ internal fun MiniPlayerHost(
     onPlayerControlsBoundsChanged: (Rect) -> Unit,
     onArtworkBoundsChanged: (Rect) -> Unit,
 ) {
-    val playback by viewModel.compactPlaybackState.collectAsStateWithLifecycle()
+    val playback by compactPlayback
     SideEffect {
         onChromeChanged(chrome)
     }
@@ -367,32 +373,33 @@ internal fun playbackArtworkPrefetchItems(playback: PlaybackUiState): List<Playb
     val queue = playback.queue
     val currentIndex = playback.currentIndex
     if (currentIndex !in queue.indices) return emptyList()
-    return listOf(
-        currentIndex,
-        (currentIndex + 1) % queue.size,
-        (currentIndex - 1 + queue.size) % queue.size,
-    ).distinct().map(queue::get)
+    return buildList(3) {
+        add(queue[currentIndex])
+        if (queue.size > 1) add(queue[(currentIndex + 1) % queue.size])
+        if (queue.size > 2) add(queue[if (currentIndex == 0) queue.lastIndex else currentIndex - 1])
+    }
 }
 
 @Composable
 internal fun PlaybackArtworkPrefetchEffect(
-    viewModel: MeloxViewModel,
+    playback: State<PlaybackUiState>,
     includeBlurredArtwork: Boolean,
 ) {
-    val playback = viewModel.compactPlaybackState.collectAsStateWithLifecycle().value
+    val items = remember(playback) {
+        derivedStateOf(structuralEqualityPolicy()) { playbackArtworkPrefetchItems(playback.value) }
+    }.value
     val applicationContext = LocalContext.current.applicationContext
     val artworkPrefetchSizePx = with(LocalDensity.current) {
         PLAYER_FULL_ARTWORK_REQUEST_SIZE.roundToPx()
     }
     val placeholderPalette = currentPlaceholderArtworkPalette()
     LaunchedEffect(
-        playback.currentIndex,
-        playback.queue,
+        items,
         artworkPrefetchSizePx,
         placeholderPalette,
         includeBlurredArtwork,
     ) {
-        playbackArtworkPrefetchItems(playback).forEachIndexed { index, item ->
+        items.forEachIndexed { index, item ->
             if (index == 0 && includeBlurredArtwork) {
                 prefetchPlaybackBackground(
                     context = applicationContext,
@@ -419,10 +426,10 @@ internal fun PlaybackArtworkPrefetchEffect(
 @Composable
 internal fun QueueSheetHost(
     viewModel: MeloxViewModel,
+    playback: State<PlaybackUiState>,
     show: Boolean,
     onDismiss: () -> Unit,
 ) {
-    val playback = viewModel.compactPlaybackState.collectAsStateWithLifecycle()
     val queue by remember(playback) {
         derivedStateOf(structuralEqualityPolicy()) { playback.value.queue }
     }

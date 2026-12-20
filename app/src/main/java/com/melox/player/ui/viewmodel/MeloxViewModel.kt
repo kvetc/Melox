@@ -30,7 +30,6 @@ import com.melox.player.data.library.normalizedHiddenFolderPaths
 import com.melox.player.data.library.visibleMusicTracks
 import com.melox.player.data.repository.MusicRepository
 import com.melox.player.data.repository.CustomBackgroundRepository
-import com.melox.player.data.repository.LyricsRepository
 import com.melox.player.data.repository.LyricsRequest
 import com.melox.player.MeloxApplication
 import com.melox.player.data.backup.BackupLocation
@@ -50,9 +49,10 @@ import com.melox.player.data.playlist.removePlaylistEntries
 import com.melox.player.data.playlist.reorderPlaylistEntries
 import com.melox.player.data.playlist.reorderPlaylists
 import com.melox.player.model.AppSettings
+import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.TransientAudioFocusBehavior
 import com.melox.player.model.BottomBarStyle
-import com.melox.player.model.DefaultHomePage
+import com.melox.player.model.BottomBarTab
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.LyricsFormatPriority
@@ -64,10 +64,11 @@ import com.melox.player.model.NavigationTransitionStyle
 import com.melox.player.model.LyricsUiState
 import com.melox.player.model.PlaybackUiState
 import com.melox.player.model.PlaybackBackgroundStyle
-import com.melox.player.model.DynamicFlowStyle
+import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.ScanStatus
 import com.melox.player.model.ThemeMode
 import com.melox.player.model.withTrackMetadata
+import com.melox.player.model.withoutPosition
 import com.melox.player.model.PlaybackMetadataProjection
 import com.melox.player.playback.PlaybackController
 import com.melox.player.ui.locale.currentAppLanguage
@@ -141,17 +142,9 @@ internal data class BackupToast(@StringRes val message: Int, val count: Int? = n
 class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     private val meloxApplication = application as MeloxApplication
     private val settingsRepository = meloxApplication.settingsRepository
-    // Resolve persisted chrome before Compose can draw an intermediate normal bottom bar.
-    private val initialSettings = runBlocking(Dispatchers.IO) {
+    private val startupSettings = viewModelScope.async(Dispatchers.IO) {
         settingsRepository.loadSettings()
     }
-    // Decode alongside feature initialization, before the first page composition.
-    val customBackground = CustomBackgroundRepository(application)
-        .observeImages(
-            settingsRepository.settings.onStart { emit(initialSettings) },
-            prepareBlurredImage = !isRuntimeShaderSupported(),
-        )
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val musicRepository = MusicRepository(application)
     private val playlistRepository = meloxApplication.playlistRepository
     private val backupRepository = meloxApplication.backupRepository
@@ -160,11 +153,19 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableBackupToasts = MutableSharedFlow<BackupToast>(extraBufferCapacity = 1)
     internal val backupToasts = mutableBackupToasts.asSharedFlow()
     private var showBackupRecoveryError = meloxApplication.backupRecoveryFailed
-    private val lyricsRepository = LyricsRepository(application)
+    private val lyricsRepository = meloxApplication.lyricsRepository
     private val playbackController = PlaybackController(application)
+    private val initialSettings = runBlocking { startupSettings.await() }
+    val customBackground = CustomBackgroundRepository(application)
+        .observeImages(
+            settingsRepository.settings.onStart { emit(initialSettings) },
+            prepareBlurredImage = !isRuntimeShaderSupported(),
+        )
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val mutableSleepTimerSelectionSeconds = MutableStateFlow(initialSettings.sleepTimerSeconds)
     val sleepTimerSelectionSeconds: StateFlow<Int> = mutableSleepTimerSelectionSeconds
     private var scanJob: Job? = null
+    private var audioDetailsJob: Job? = null
     private val hasInitialAudioPermission = hasAudioPermission()
     private val loadedSettings = settingsRepository.settings
         .map { settings -> LoadedSettings(value = settings, loaded = true) }
@@ -208,7 +209,9 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         clearCache = musicRepository::clearCachedMusic,
         onFailure = { mutableLibraryCacheSaveFailures.tryEmit(Unit) },
     )
-    private val library = visibleLibraryProjections(allLibraryTracks, hiddenFolderPaths, hiddenTrackUris)
+    private val visibleTracks = visibleTrackLists(allLibraryTracks, hiddenFolderPaths, hiddenTrackUris)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val library = groupVisibleTracks(visibleTracks)
         .stateIn(viewModelScope, SharingStarted.Eagerly, LibraryProjection())
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     internal val internalStorageHierarchy: StateFlow<InternalStorageHierarchy> = library
@@ -285,13 +288,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = playbackState.value.currentItem != null,
         )
     private val compactControllerPlaybackState = playbackState
-        .map { state ->
-            state.copy(
-                positionMs = 0L,
-                positionUpdateElapsedRealtimeMs = 0L,
-                bufferedPositionMs = 0L,
-            )
-        }
+        .map { it.withoutPosition() }
         .distinctUntilChanged()
     private val playbackMetadataProjection = PlaybackMetadataProjection()
     val compactPlaybackState: StateFlow<PlaybackUiState> = combine(
@@ -305,11 +302,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = playbackState.value.copy(
-                positionMs = 0L,
-                positionUpdateElapsedRealtimeMs = 0L,
-                bufferedPositionMs = 0L,
-            ).withTrackMetadata(allLibraryTracks.value),
+            initialValue = playbackState.value.withoutPosition().withTrackMetadata(allLibraryTracks.value),
         )
     private val lyricPlaybackTarget = playbackState
         .map { it.currentItem to it.durationMs }
@@ -337,8 +330,20 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     }
         .distinctUntilChanged()
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val lyricsState: StateFlow<LyricsUiState> = lyricsRequests
         .resolveLyricsStates(lyricsRepository::load)
+        .combine(loadedSettings.map { it.value.autoLyricsReading }.distinctUntilChanged()) { state, auto ->
+            state to auto
+        }
+        .mapLatest { (state, auto) ->
+            if (!auto || state !is LyricsUiState.Available) return@mapLatest state
+            try {
+                state.copy(document = meloxApplication.lyricReadings.annotate(state.document))
+            } catch (_: java.io.IOException) {
+                state
+            }
+        }
         .flowOn(Dispatchers.IO)
         .stateIn(
             scope = viewModelScope,
@@ -384,7 +389,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     val musicPresentation: StateFlow<MusicPresentationState> = musicPresentations(
-        tracks = library.map { it.tracks }.distinctUntilChanged(),
+        tracks = visibleTracks,
         requests = musicPresentationRequest,
     )
         .stateIn(viewModelScope, SharingStarted.Eagerly, MusicPresentationState())
@@ -415,6 +420,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         playbackController.setPlaybackSpeed(initialSettings.playbackSpeed)
         playbackController.setAutoExtendSleepTimer(initialSettings.autoExtendSleepTimer)
         playbackController.setPlaybackPauseFade(initialSettings.playbackPauseFade)
+        playbackController.setPreviousTrackRestarts(initialSettings.previousTrackRestarts)
         viewModelScope.launch {
             playlists.value = playlistRepository.load()
             playlistsLoaded.value = true
@@ -474,9 +480,21 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setDynamicFlowStyle(style: DynamicFlowStyle) {
+    fun setDynamicFlowStyle(style: PlaybackColorStyle) {
         viewModelScope.launch {
             settingsRepository.setDynamicFlowStyle(style)
+        }
+    }
+
+    fun setAllowRectangularImmersiveArtwork(allowed: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAllowRectangularImmersiveArtwork(allowed)
+        }
+    }
+
+    fun setImmersiveBackgroundStyle(style: PlaybackColorStyle) {
+        viewModelScope.launch {
+            settingsRepository.setImmersiveBackgroundStyle(style)
         }
     }
 
@@ -495,6 +513,12 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
     fun setShowSongListArtwork(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setShowSongListArtwork(enabled)
+        }
+    }
+
+    fun setAllowRectangularSongListArtwork(allowed: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAllowRectangularSongListArtwork(allowed)
         }
     }
 
@@ -581,8 +605,32 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setShowArtworkLyrics(enabled) }
     }
 
+    fun setArtworkLyricTextSize(sizeSp: Int) {
+        viewModelScope.launch { settingsRepository.setArtworkLyricTextSize(sizeSp) }
+    }
+
+    fun setShowNotificationLyrics(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowNotificationLyrics(enabled) }
+    }
+
     fun setShowDesktopLyrics(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setShowDesktopLyrics(enabled) }
+    }
+
+    fun setDesktopLyricsDisplay(display: DesktopLyricsDisplay) {
+        viewModelScope.launch { settingsRepository.setDesktopLyricsDisplay(display) }
+    }
+
+    fun setHideDesktopLyricsWhenPaused(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHideDesktopLyricsWhenPaused(enabled) }
+    }
+
+    fun setHideDesktopLyricsWithoutLyrics(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setHideDesktopLyricsWithoutLyrics(enabled) }
+    }
+
+    fun setKeepPlayerScreenOn(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setKeepPlayerScreenOn(enabled) }
     }
 
     fun setDesktopLyricsLocked(locked: Boolean) {
@@ -597,6 +645,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setLyricsTranslationLanguage(language: LyricsTranslationLanguage) {
         viewModelScope.launch { settingsRepository.setLyricsTranslationLanguage(language) }
+    }
+
+    fun setAutoLyricsReading(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoLyricsReading(enabled) }
     }
 
     fun setShowLyricsRomanization(enabled: Boolean) {
@@ -679,6 +731,14 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsRepository.setLyricsFormatPriority(priority)
         }
+    }
+
+    fun setBottomBarOrder(order: List<BottomBarTab>) {
+        viewModelScope.launch { settingsRepository.setBottomBarOrder(order) }
+    }
+
+    fun setBottomBarItemCount(count: Int) {
+        viewModelScope.launch { settingsRepository.setBottomBarItemCount(count) }
     }
 
     fun setBottomBarStyle(bottomBarStyle: BottomBarStyle) {
@@ -835,7 +895,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         librarySaveQueue.enqueue(allLibraryTracks.value, invalidate = true)
     }
 
-    fun setDefaultHomePage(defaultHomePage: DefaultHomePage) {
+    fun setDefaultHomePage(defaultHomePage: BottomBarTab) {
         viewModelScope.launch {
             settingsRepository.setDefaultHomePage(defaultHomePage)
         }
@@ -1281,6 +1341,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                 if (previousScan != null) {
                     previousScan.cancelAndJoin()
                 }
+                audioDetailsJob?.cancelAndJoin()
                 librarySaveQueue.clear()
                 if (hasAudioPermission()) {
                     startMusicScan(restoreCachedTracks = false, refreshAfterRestore = true, settingsOverride = restored)
@@ -1442,6 +1503,10 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setCrossfadeSeconds(seconds) }
     }
 
+    fun setSmartTransitionOnRepeatOne(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSmartTransitionOnRepeatOne(enabled) }
+    }
+
     fun setEqualizerGain(band: Int, gain: Float) {
         viewModelScope.launch { settingsRepository.setEqualizerGain(band, gain) }
     }
@@ -1464,6 +1529,15 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoPlayOnStart(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAutoPlayOnStart(enabled) }
+    }
+
+    fun setPreviousTrackRestarts(enabled: Boolean) {
+        playbackController.setPreviousTrackRestarts(enabled)
+        viewModelScope.launch { settingsRepository.setPreviousTrackRestarts(enabled) }
+    }
+
+    fun setStartPlaybackFromBeginning(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setStartPlaybackFromBeginning(enabled) }
     }
 
     fun setTerminateOnTaskRemoved(enabled: Boolean) {
@@ -1507,6 +1581,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearMusicLibrary() {
         if (scanJob?.isActive == true) return
+        audioDetailsJob?.cancel()
         libraryUpdates.clear()
         playbackController.clear()
         allLibraryTracks.value = emptyList()
@@ -1538,6 +1613,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
         // Publish loading before launch so an empty initial list can never render as confirmed empty.
         scanStatus.value = ScanStatus.Scanning
+        audioDetailsJob?.cancel()
         scanJob = viewModelScope.launch {
             val scanRevision = libraryUpdates.revision
             val settings = settingsOverride ?: loadedSettings.value.value
@@ -1555,6 +1631,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
             if (cachedTracks != null) {
                 allLibraryTracks.value = libraryUpdates.reconcile(cachedTracks, scanRevision)
                 if (!refreshAfterRestore) {
+                    completeAudioDetails(allLibraryTracks.value, scanRevision)
                     scanStatus.value = ScanStatus.Success(allLibraryTracks.value.size)
                     scanGeneration.value += 1L
                     return@launch
@@ -1567,7 +1644,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
 
             val previousTracks = allLibraryTracks.value
             try {
-                val scannedTracks = musicRepository.scanMusic(
+                val scannedTracks = musicRepository.discoverMusic(
                     previousTracks = previousTracks,
                     refreshAudioProperties = false,
                     customFolderUris = settings.customFolderUris,
@@ -1585,6 +1662,7 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
                     librarySaveQueue.enqueue(retainedTracks)
                 }
                 scanStatus.value = ScanStatus.Success(retainedTracks.size)
+                completeAudioDetails(retainedTracks, scanRevision)
                 scanGeneration.value += 1L
                 if (shouldEmitScanCompletion(libraryChanged, notifyUser)) {
                     val visibleCount = withContext(Dispatchers.Default) {
@@ -1600,12 +1678,39 @@ class MeloxViewModel(application: Application) : AndroidViewModel(application) {
             } catch (exception: Exception) {
                 // A failed refresh keeps the last successful list visible.
                 allLibraryTracks.value = libraryUpdates.reconcile(previousTracks, scanRevision)
+                completeAudioDetails(allLibraryTracks.value, scanRevision)
                 if (libraryUpdates.revision > scanRevision) {
                     librarySaveQueue.enqueue(allLibraryTracks.value)
                 }
                 scanStatus.value = ScanStatus.Error(
                     exception.message.orEmpty(),
                 )
+            }
+        }
+    }
+
+    private fun completeAudioDetails(tracks: List<MusicTrack>, scanRevision: Long) {
+        audioDetailsJob = viewModelScope.launch {
+            val detailed = try {
+                musicRepository.completeAudioDetails(tracks) { batch ->
+                    withContext(Dispatchers.Main.immediate) {
+                        val retained = libraryUpdates.reconcile(batch, scanRevision)
+                        if (retained != allLibraryTracks.value) {
+                            allLibraryTracks.value = retained
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("MeloxViewModel", "Audio details remain pending", failure)
+                return@launch
+            }
+            if (detailed === tracks) return@launch
+            val retained = libraryUpdates.reconcile(detailed, scanRevision)
+            if (retained != allLibraryTracks.value) {
+                allLibraryTracks.value = retained
+                librarySaveQueue.enqueue(retained)
             }
         }
     }

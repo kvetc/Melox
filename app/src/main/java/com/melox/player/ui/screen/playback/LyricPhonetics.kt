@@ -1,5 +1,6 @@
 package com.melox.player.ui.screen.playback
 
+import com.melox.player.model.LyricReading
 import com.melox.player.model.LyricLine
 import com.melox.player.model.LyricWord
 import com.melox.player.model.LyricAuxiliaryText
@@ -7,13 +8,14 @@ import com.melox.player.model.LyricAuxiliaryText
 internal data class LyricPhonetics(
     val wordAnnotations: List<List<LyricAuxiliaryText>>,
     val captionTracks: List<LyricAuxiliaryText>,
+    val readings: List<LyricReading> = emptyList(),
 ) {
     val captions: List<String> get() = captionTracks.map { it.text }
     val wordTracks = wordAnnotations.map { tracks -> tracks.map { it.text } }
     val words: List<String?> = wordTracks.map {
         it.filter(String::isNotBlank).distinct().joinToString("\n").takeIf(String::isNotEmpty)
     }
-    val hasAnnotations: Boolean get() = wordTracks.any { tracks -> tracks.any(String::isNotBlank) }
+    val hasAnnotations = wordAnnotations.any { tracks -> tracks.any { it.text.isNotBlank() } }
     val standaloneRomanization: String? get() = captions.filter(String::isNotBlank)
         .distinct().joinToString("\n").takeIf(String::isNotEmpty)
     val hasText: Boolean get() = hasAnnotations || captionTracks.isNotEmpty()
@@ -33,8 +35,14 @@ internal data class LyricPhonetics(
         }
 }
 
+private val NoPhonetics = LyricPhonetics(emptyList(), emptyList())
+
 /** Only explicit attachment or unambiguous timing may establish word correspondence. */
 internal fun lyricPhonetics(line: LyricLine): LyricPhonetics {
+    if (line.readings.isNotEmpty()) return LyricPhonetics(
+        line.readings.map { listOf(LyricAuxiliaryText(it.text)) }, emptyList(), line.readings,
+    )
+    if (line.romanizations.isEmpty() && line.words.none { it.ruby.isNotEmpty() }) return NoPhonetics
     val annotations = List(line.words.size) { mutableListOf<LyricAuxiliaryText>() }
     val captions = mutableListOf<LyricAuxiliaryText>()
     val tracks = line.romanizations.filter { it.text.isNotBlank() }.groupBy { it.text }

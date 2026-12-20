@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.graphics.Bitmap
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -28,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
@@ -51,6 +53,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -147,6 +151,7 @@ import com.melox.player.ui.component.liquid.rememberCombinedBackdrop
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -165,6 +170,15 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
 import com.melox.player.ui.component.overScrollVertical
 
 private data class ImmersiveArtworkSlot(val layout: PlayerLayout, val bounds: Rect, val viewportSize: IntSize)
+
+@Composable
+private fun LyricsPane(
+    layout: ProvidedValue<*>,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    CompositionLocalProvider(layout) { Box(modifier, content = content) }
+}
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -196,8 +210,10 @@ internal fun FullPlayerScreen(
     onImmersiveModeChange: (Boolean) -> Unit,
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
+    autoLyricsReading: Boolean,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     showArtworkLyrics: Boolean,
+    artworkLyricTextSizeSp: Int,
     onLyricFontScaleChange: (Float) -> Unit,
     onLyricFontWeightChange: (Int) -> Unit,
     onLyricAnimationModeChange: (LyricAnimationMode) -> Unit,
@@ -209,6 +225,7 @@ internal fun FullPlayerScreen(
     onHideControlsOnLyricsChange: (Boolean) -> Unit,
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
+    onAutoLyricsReadingChange: (Boolean) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
     onDismiss: () -> Unit,
     onOpenEqualizer: () -> Unit,
@@ -264,6 +281,7 @@ internal fun FullPlayerScreen(
     onArtworkDisplaySizeChanged: (Int) -> Unit,
     onArtworkPageSelectedChanged: (Boolean) -> Unit,
     coverShape: CoverShape,
+    allowRectangularImmersiveArtwork: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val immersiveArtwork = immersiveBackdrops != null
@@ -277,6 +295,7 @@ internal fun FullPlayerScreen(
     val playbackSampleTime = remember(playbackState) {
         { playbackState.value.positionUpdateElapsedRealtimeMs }
     }
+    val lyricPlaybackSample = remember(playbackState) { { playbackState.value } }
     val item = playback.currentItem?.let { queueItem ->
         currentTrack?.let(queueItem::withTrackMetadata) ?: queueItem
     }
@@ -384,9 +403,20 @@ internal fun FullPlayerScreen(
         it.viewportSize == immersivePlacement.value.viewportSize
     }?.layout
     val currentImmersiveLayout by rememberUpdatedState(immersiveLayout)
-    val currentFrame by rememberUpdatedState(immersiveFrame)
+    val currentFrame by rememberUpdatedState(
+        if (immersiveArtwork && artworkBlend.currentBitmap != null && !artworkBlend.isPlaceholder) {
+            immersiveCoverBounds(
+                immersiveFrame,
+                artworkBlend.currentBitmap.width,
+                artworkBlend.currentBitmap.height,
+                allowRectangularImmersiveArtwork,
+            )
+        } else immersiveFrame,
+    )
     val currentFeather by rememberUpdatedState(
-        if (immersiveArtwork) immersiveArtworkFeather(immersiveFrame, playerViewport.size) else null,
+        if (immersiveArtwork) immersiveArtworkFeather(
+            currentFrame, playerViewport.size, allowRectangularImmersiveArtwork,
+        ) else null,
     )
     if (immersiveArtwork && !immersiveFrame.isEmpty) {
         SideEffect { onArtworkDisplaySizeChanged(immersiveFrame.width.roundToInt()) }
@@ -467,11 +497,11 @@ internal fun FullPlayerScreen(
         val enabled = !immersiveMode
         onImmersiveModeChange(enabled)
         if (enabled) {
-            Toast.makeText(
+            showToast(
                 context,
                 R.string.settings_immersive_mode_title,
                 Toast.LENGTH_SHORT,
-            ).show()
+            )
         }
     }
     var displayedShowLyricsTranslation by remember {
@@ -491,6 +521,7 @@ internal fun FullPlayerScreen(
     var lyricsSeekRequestKey by remember { mutableIntStateOf(0) }
     var lyricsSeekPositionMs by remember { mutableLongStateOf(playbackPosition()) }
     var lyricsSeekPositionUpdateAnchorMs by remember { mutableLongStateOf(0L) }
+    var lyricsSeekDiscontinuityAnchor by remember { mutableLongStateOf(0L) }
     var lyricsPreviewPositionMs by remember { mutableStateOf<Long?>(null) }
     val lyricPreview = remember { { lyricsPreviewPositionMs } }
     val artworkLyricPreview = remember {
@@ -523,8 +554,10 @@ internal fun FullPlayerScreen(
         onTogglePlayPause()
     }
     val onSeekFromPlayer: (Long) -> Unit = { targetPositionMs ->
+        val sample = playbackState.value
         lyricsSeekPositionMs = targetPositionMs
-        lyricsSeekPositionUpdateAnchorMs = playbackSampleTime()
+        lyricsSeekPositionUpdateAnchorMs = sample.positionUpdateElapsedRealtimeMs
+        lyricsSeekDiscontinuityAnchor = sample.positionDiscontinuityRevision
         lyricsSeekRequestKey += 1
         lyricsPreviewPositionMs = null
         onSeek(targetPositionMs)
@@ -537,24 +570,30 @@ internal fun FullPlayerScreen(
         lyricsSeekRequestKey = 0
         lyricsSeekPositionMs = playbackPosition()
         lyricsSeekPositionUpdateAnchorMs = 0L
+        lyricsSeekDiscontinuityAnchor = playbackState.value.positionDiscontinuityRevision
     }
     val pendingSeek = lyricsSeekRequestKey
     if (pendingSeek != 0) {
         val target = lyricsSeekPositionMs
         val anchor = lyricsSeekPositionUpdateAnchorMs
-        LaunchedEffect(pendingSeek, target, anchor, playbackState) {
-            snapshotFlow {
-                val sample = playbackState.value
-                lyricSeekRequestIsAcknowledged(
-                    requestKey = pendingSeek,
-                    positionUpdateAnchorElapsedRealtimeMs = anchor,
-                    positionUpdateElapsedRealtimeMs = sample.positionUpdateElapsedRealtimeMs,
-                    currentPositionMs = sample.positionMs,
-                    seekPositionMs = target,
-                )
-            }.first { it }
+        val discontinuityAnchor = lyricsSeekDiscontinuityAnchor
+        LaunchedEffect(pendingSeek, target, anchor, discontinuityAnchor, playbackState) {
+            withTimeoutOrNull(LYRIC_SEEK_ACK_TIMEOUT_MS) {
+                snapshotFlow {
+                    val sample = playbackState.value
+                    lyricSeekRequestIsAcknowledged(
+                        requestKey = pendingSeek,
+                        positionUpdateAnchorElapsedRealtimeMs = anchor,
+                        positionUpdateElapsedRealtimeMs = sample.positionUpdateElapsedRealtimeMs,
+                        currentPositionMs = sample.positionMs,
+                        seekPositionMs = target,
+                        discontinuityAnchor = discontinuityAnchor,
+                        discontinuityRevision = sample.positionDiscontinuityRevision,
+                    )
+                }.first { it }
+            }
             if (lyricsSeekRequestKey == pendingSeek && lyricsSeekPositionMs == target &&
-                lyricsSeekPositionUpdateAnchorMs == anchor
+                lyricsSeekPositionUpdateAnchorMs == anchor && lyricsSeekDiscontinuityAnchor == discontinuityAnchor
             ) {
                 lyricsSeekRequestKey = 0
             }
@@ -572,8 +611,13 @@ internal fun FullPlayerScreen(
         pagerState.settledPage == 1 && !pagerState.isScrollInProgress
     ) {
         if (immersiveArtwork) {
-            if (artworkBlend.isPlaceholder || artworkBlend.currentBitmap == null) Rect.Zero
-            else immersivePlacement.value.lyricsArtworkTarget
+            val header = immersivePlacement.value.lyricsArtworkTarget
+            when {
+                artworkBlend.isPlaceholder || artworkBlend.currentBitmap == null -> Rect.Zero
+                !allowRectangularImmersiveArtwork -> header
+                currentFrame.isEmpty || header.isEmpty -> Rect.Zero
+                else -> immersiveLyricsArtworkFrame(currentFrame, header, 1f, allowRectangular = true)
+            }
         } else {
             val viewport = playerViewport
             val viewportSize = IntSize(viewport.width.roundToInt(), viewport.height.roundToInt())
@@ -730,8 +774,11 @@ internal fun FullPlayerScreen(
                     if (immersivePreview != null) {
                         val previewLabel = stringResource(R.string.artwork_preview)
                         Spacer(Modifier.absoluteOffset {
-                            IntOffset(immersiveFrame.left.roundToInt(), immersiveFrame.top.roundToInt())
-                        }.size(with(density) { immersiveFrame.width.toDp() }).semantics {
+                            IntOffset(currentFrame.left.roundToInt(), currentFrame.top.roundToInt())
+                        }.size(
+                            with(density) { currentFrame.width.toDp() },
+                            with(density) { currentFrame.height.toDp() },
+                        ).semantics {
                             onLongClick(label = previewLabel) { immersivePreview(); true }
                         })
                     }
@@ -759,9 +806,9 @@ internal fun FullPlayerScreen(
                     PlaybackBackgroundStyle.DYNAMIC_FLOW -> DynamicFlowBackground(
                         state = dynamicFlowBackgroundState,
                         dark = playbackBackgroundDark,
-                        artwork = artworkResource.artwork,
+                        artwork = artworkResource.flowArtwork,
                         artworkLoading = artworkResource.isLoading,
-                        backgroundColor = artworkResource.backgroundColor,
+                        backgroundColor = artworkResource.backgroundColor(playbackBackgroundDark),
                         animate = drawInPlace && playback.isPlaying,
                         foregroundTarget = flowForegroundTarget,
                         modifier = Modifier.fillMaxSize(),
@@ -1007,7 +1054,15 @@ internal fun FullPlayerScreen(
                                     val actionBackdrop = if (lyricActionsBackground != null && lyricBackdrop != null) {
                                         rememberCombinedBackdrop(lyricActionsBackground, lyricBackdrop)
                                     } else null
-                                    Box(Modifier.fillMaxSize()) {
+                                    val preparedLyrics = rememberPlayerLyricLayout(
+                                        compactLyricsDocument(lyrics, playback.currentItem?.mediaId),
+                                        displayedLyricFontScale, displayedLyricFontWeight, lyricsContentWidth,
+                                        { with(density) { lyricsPaneWidth.roundToPx() } }, playbackPosition,
+                                        immersiveLyricColor ?: emphasisControlColor, displayedLyricAnimationMode,
+                                        displayedLyricAdvanceEnabled, autoLyricsReading || displayedShowLyricsRomanization,
+                                        warm = playerActive && !lyricsReady,
+                                    )
+                                    LyricsPane(preparedLyrics, Modifier.fillMaxSize()) {
                                         SyncedLyrics(
                                             activeLyricAlpha = activeLyricAlpha,
                                             lyrics = artworkSynchronizedLyrics,
@@ -1015,10 +1070,11 @@ internal fun FullPlayerScreen(
                                             currentMediaId = playback.currentItem?.mediaId,
                                             positionMs = playbackPosition,
                                             positionUpdateElapsedRealtimeMs = playbackSampleTime,
+                                            playbackSample = lyricPlaybackSample,
                                             playbackIteration = playback.playbackIteration,
-                                            playbackSpeed = playback.playbackSpeed,
+                                            playbackSpeed = playback.playbackPositionSpeed,
                                             previewPositionMs = lyricPreview,
-                                            isPlaying = playback.isPlaying,
+                                            isPlaying = playback.isPlaybackPositionAdvancing,
                                             active = lyricsActive,
                                             playerActive = playerActive,
                                             positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
@@ -1035,7 +1091,7 @@ internal fun FullPlayerScreen(
                                             lyricCenterOffsetY = 0.dp,
                                             artworkCenterInRootY = lyricArtworkCenterY,
                                             showLyricsTranslation = displayedShowLyricsTranslation,
-                                            showLyricsRomanization = displayedShowLyricsRomanization,
+                                            showLyricsRomanization = autoLyricsReading || displayedShowLyricsRomanization,
                                             lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                                             showBottomFade = true,
                                             applyEdgeFade = !maskLyricsBelowHeader,
@@ -1141,13 +1197,22 @@ internal fun FullPlayerScreen(
                                     )
                                 },
                                 lyricsContent = { paneWidth, contentWidth, contentHeight, centerOffsetY, lyricsVisible ->
+                                    val preparedLyrics = rememberPlayerLyricLayout(
+                                        compactLyricsDocument(lyrics, playback.currentItem?.mediaId),
+                                        displayedLyricFontScale, displayedLyricFontWeight, contentWidth,
+                                        { with(density) { paneWidth.roundToPx() } }, playbackPosition,
+                                        immersiveLyricColor ?: emphasisControlColor, displayedLyricAnimationMode,
+                                        displayedLyricAdvanceEnabled, autoLyricsReading || displayedShowLyricsRomanization,
+                                        warm = playerActive && !lyricsReady && lyricsVisible,
+                                    )
                                     val lyricBackdrop = if (lyricActionsBackground != null) {
                                         rememberLayerBackdrop()
                                     } else null
                                     val actionBackdrop = if (lyricActionsBackground != null && lyricBackdrop != null) {
                                         rememberCombinedBackdrop(lyricActionsBackground, lyricBackdrop)
                                     } else null
-                                    Box(
+                                    LyricsPane(
+                                        preparedLyrics,
                                         modifier = Modifier
                                             .width(paneWidth)
                                             .height(contentHeight),
@@ -1159,10 +1224,11 @@ internal fun FullPlayerScreen(
                                             currentMediaId = playback.currentItem?.mediaId,
                                             positionMs = playbackPosition,
                                             positionUpdateElapsedRealtimeMs = playbackSampleTime,
+                                            playbackSample = lyricPlaybackSample,
                                             playbackIteration = playback.playbackIteration,
-                                            playbackSpeed = playback.playbackSpeed,
+                                            playbackSpeed = playback.playbackPositionSpeed,
                                             previewPositionMs = lyricPreview,
-                                            isPlaying = playback.isPlaying,
+                                            isPlaying = playback.isPlaybackPositionAdvancing,
                                             active = playerActive && lyricsVisible,
                                             playerActive = playerActive && lyricsVisible,
                                             positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
@@ -1178,7 +1244,7 @@ internal fun FullPlayerScreen(
                                             centerLyrics = displayedCenterLyrics,
                                             lyricCenterOffsetY = centerOffsetY,
                                             showLyricsTranslation = displayedShowLyricsTranslation,
-                                            showLyricsRomanization = displayedShowLyricsRomanization,
+                                            showLyricsRomanization = autoLyricsReading || displayedShowLyricsRomanization,
                                             lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                                             showBottomFade = true,
                                             resumeFollowRequestKey = lyricsFollowRequestKey,
@@ -1290,14 +1356,16 @@ internal fun FullPlayerScreen(
                                         activeLyricAlpha = activeLyricAlpha,
                                         pagerState = pagerState,
                                         lyrics = artworkSynchronizedLyrics,
+                                        incomingLyrics = lyrics,
                                         immersiveLyricColor = immersiveLyricColor,
                                         currentMediaId = playback.currentItem?.mediaId,
                                         positionMs = playbackPosition,
                                         positionUpdateElapsedRealtimeMs = playbackSampleTime,
+                                        playbackSample = lyricPlaybackSample,
                                         playbackIteration = playback.playbackIteration,
-                                        playbackSpeed = playback.playbackSpeed,
+                                        playbackSpeed = playback.playbackPositionSpeed,
                                         previewPositionMs = lyricPreview,
-                                        isPlaying = playback.isPlaying,
+                                        isPlaying = playback.isPlaybackPositionAdvancing,
                                         lyricsActive = lyricsActive,
                                         playerActive = playerActive,
                                         positionDiscontinuityRevision = playback.positionDiscontinuityRevision,
@@ -1322,7 +1390,7 @@ internal fun FullPlayerScreen(
                                         } else lyricArtworkCenterY,
                                         showLyricsTranslation =
                                             displayedShowLyricsTranslation,
-                                        showLyricsRomanization = displayedShowLyricsRomanization,
+                                        showLyricsRomanization = autoLyricsReading || displayedShowLyricsRomanization,
                                         lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                                         showBottomFade = true,
                                         resumeFollowRequestKey = lyricsFollowRequestKey,
@@ -1366,19 +1434,18 @@ internal fun FullPlayerScreen(
                                                 playback = playback,
                                                 playbackSample = { playbackState.value },
                                                 enabled = showArtworkLyrics,
+                                                lyricTextSizeSp = artworkLyricTextSizeSp,
                                                 lyricsVisible = !immersiveMode,
                                                 active = playerActive &&
                                                     (pagerState.currentPage == 0 || pagerState.targetPage == 0),
                                                 showTranslation = displayedShowLyricsTranslation,
-                                                showRomanization = displayedShowLyricsRomanization,
+                                                showRomanization = autoLyricsReading || displayedShowLyricsRomanization,
                                                 translationLanguage = displayedLyricsTranslationLanguage,
                                                 centerLyrics = displayedCenterLyrics,
                                                 animationMode = displayedLyricAnimationMode,
                                                 lyricAdvanceEnabled = displayedLyricAdvanceEnabled,
                                                 lyricFontWeight = displayedLyricFontWeight,
                                                 preferredArtworkSize = artworkSize,
-                                                progressGap = spacing.artworkToProgress +
-                                                    PLAYER_PROGRESS_TOUCH_HEIGHT / 2f,
                                                 contentWidth = artworkContentWidth,
                                                 color = emphasisControlColor,
                                                 previewPositionMs = artworkLyricPreview,
@@ -1599,11 +1666,13 @@ internal fun FullPlayerScreen(
                     onDismiss = { showTranslationSettings = false },
                     showLyricsTranslation = displayedShowLyricsTranslation,
                     showLyricsRomanization = displayedShowLyricsRomanization,
+                    autoLyricsReading = autoLyricsReading,
                     lyricsTranslationLanguage = displayedLyricsTranslationLanguage,
                     onShowLyricsTranslationChange = {
                         displayedShowLyricsTranslation = it
                         onShowLyricsTranslationChange(it)
                     },
+                    onAutoLyricsReadingChange = onAutoLyricsReadingChange,
                     onLyricsTranslationLanguageChange = {
                         displayedLyricsTranslationLanguage = it
                         onLyricsTranslationLanguageChange(it)
@@ -1746,10 +1815,12 @@ private fun LyricsTranslationSheet(
     show: Boolean,
     showLyricsTranslation: Boolean,
     showLyricsRomanization: Boolean,
+    autoLyricsReading: Boolean,
     lyricsTranslationLanguage: LyricsTranslationLanguage,
     onDismiss: () -> Unit,
     onShowLyricsTranslationChange: (Boolean) -> Unit,
     onShowLyricsRomanizationChange: (Boolean) -> Unit,
+    onAutoLyricsReadingChange: (Boolean) -> Unit,
     onLyricsTranslationLanguageChange: (LyricsTranslationLanguage) -> Unit,
 ) {
     val scrollState = rememberScrollState()
@@ -1774,9 +1845,11 @@ private fun LyricsTranslationSheet(
             LyricsTranslationPreferences(
                 showLyricsTranslation = showLyricsTranslation,
                 showLyricsRomanization = showLyricsRomanization,
+                autoLyricsReading = autoLyricsReading,
                 lyricsTranslationLanguage = lyricsTranslationLanguage,
                 onShowLyricsTranslationChange = onShowLyricsTranslationChange,
                 onShowLyricsRomanizationChange = onShowLyricsRomanizationChange,
+                onAutoLyricsReadingChange = onAutoLyricsReadingChange,
                 onLyricsTranslationLanguageChange = onLyricsTranslationLanguageChange,
                 cardColor = bottomSheetCardColor(),
                 usePageMaterial = false,

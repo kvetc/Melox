@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,7 @@ fun TrackArtwork(
     size: Dp = ArtworkSize,
     cornerRadius: Dp = ArtworkCornerRadius,
     showLoadingBackground: Boolean = false,
+    allowRectangular: Boolean = false,
 ) {
     val artwork = rememberArtworkBitmapLoadState(
         contentUri = contentUri,
@@ -99,13 +101,19 @@ fun TrackArtwork(
     val bitmap = rememberRetainedArtworkBitmap(artwork)
 
     if (bitmap != null) {
+        val imageModifier = if (allowRectangular) {
+            Modifier.wrapContentSize().size(fittedArtworkSize(bitmap, size))
+        } else {
+            Modifier
+        }
         Image(
             bitmap = remember(bitmap) { bitmap.asImageBitmap() },
             contentDescription = null,
             modifier = modifier
                 .size(size)
+                .then(imageModifier)
                 .squircleClip(cornerRadius),
-            contentScale = ContentScale.Crop,
+            contentScale = if (allowRectangular) ContentScale.Fit else ContentScale.Crop,
             filterQuality = FilterQuality.High,
         )
     } else if (showLoadingBackground && artwork.isLoading) {
@@ -601,6 +609,7 @@ internal suspend fun prefetchArtwork(
         dateModifiedEpochSeconds = dateModifiedEpochSeconds,
         fileSizeBytes = fileSizeBytes,
         targetSizePx = targetSizePx,
+        prefetch = true,
     )
 
 internal suspend fun loadArtworkBitmap(
@@ -611,6 +620,7 @@ internal suspend fun loadArtworkBitmap(
     targetSizePx: Int,
     foreground: Boolean = false,
     artistImage: Boolean = false,
+    prefetch: Boolean = false,
 ): Bitmap? {
     if (contentUri.isBlank()) return null
     val normalizedTargetSizePx = normalizeArtworkTargetSize(targetSizePx)
@@ -626,6 +636,7 @@ internal suspend fun loadArtworkBitmap(
         cacheKey,
         sourceUri = contentUri,
         foreground = foreground,
+        prefetch = prefetch,
     ) {
         loadArtworkThumbnail(
             context = context.applicationContext,
@@ -728,6 +739,7 @@ internal suspend fun loadCachedArtworkDerivative(
     cacheKey: String,
     sourceUri: String? = null,
     foreground: Boolean = false,
+    prefetch: Boolean = false,
     createBitmap: () -> Bitmap?,
 ): Bitmap? = runCatching {
     when (val result = ArtworkCache.getOrLoad(
@@ -735,6 +747,7 @@ internal suspend fun loadCachedArtworkDerivative(
         key = cacheKey,
         sourceUri = sourceUri,
         foreground = foreground,
+        prefetch = prefetch,
     ) {
         createBitmap()
             ?.let(ArtworkExtractionResult::Loaded)
@@ -937,9 +950,9 @@ private var artworkCacheResumeTimeMillis = 0L
 internal fun canRetainArtworkInMemory(): Boolean =
     SystemClock.uptimeMillis() >= artworkCacheResumeTimeMillis
 
-internal fun trimArtworkMemoryCache() {
-    artworkCacheResumeTimeMillis = SystemClock.uptimeMillis() + 30_000L
-    ArtworkCache.trim()
+internal fun trimArtworkMemoryCache(severe: Boolean = true) {
+    if (severe) artworkCacheResumeTimeMillis = SystemClock.uptimeMillis() + 30_000L
+    ArtworkCache.trim(severe)
 }
 
 private object ArtworkCache {
@@ -959,21 +972,33 @@ private object ArtworkCache {
         val result: Deferred<ArtworkResult>,
         val cacheJob: Deferred<Unit>,
     ) {
-        suspend fun await(foreground: Boolean): ArtworkResult {
+        suspend fun await(foreground: Boolean, prefetch: Boolean): ArtworkResult {
+            val visible = !foreground && !prefetch
             if (foreground) priority.promote()
-            cacheJob.start()
-            return result.await()
+            if (visible) priority.attachVisible()
+            try {
+                cacheJob.start()
+                return result.await()
+            } finally {
+                if (visible) priority.detachVisible()
+            }
         }
     }
     private val inFlight = ConcurrentHashMap<String, Request>()
     private val loaderScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Decoding and encoding share the original three-worker budget. Disk hits bypass it.
+    private val artworkWorkers = Dispatchers.IO.limitedParallelism(3)
     private val decodeLimiter = ArtworkDecodeLimiter()
 
     @Synchronized
-    fun trim() {
+    fun trim(severe: Boolean) {
         // Visible consumers may still own these bitmaps; never recycle them here.
-        cache.evictAll()
-        missingKeys.evictAll()
+        if (severe) {
+            cache.evictAll()
+            missingKeys.evictAll()
+        } else {
+            cache.trimToSize(maxSizeKilobytes / 2)
+        }
     }
 
     fun get(key: String): ArtworkResult? =
@@ -997,32 +1022,35 @@ private object ArtworkCache {
         useDiskCache: Boolean = true,
         sourceUri: String? = null,
         foreground: Boolean = false,
+        prefetch: Boolean = false,
         loader: () -> ArtworkExtractionResult,
     ): ArtworkResult {
         get(key)?.let { return it }
 
-        inFlight[key]?.let { return it.await(foreground) }
-        val priority = decodeLimiter.request(foreground)
+        inFlight[key]?.let { return it.await(foreground, prefetch) }
+        val priority = decodeLimiter.request(foreground, prefetch)
         val ready = CompletableDeferred<ArtworkResult>()
         val cacheJob = loaderScope.async(start = CoroutineStart.LAZY) {
             val cached = if (useDiskCache) getCached(context, key, sourceUri) else get(key)
             if (cached != null) {
                 ready.complete(cached)
+                if (useDiskCache) ArtworkDiskCache.maintain(context, written = false)
                 return@async
             }
-            decodeLimiter.decode<Unit>(priority) {
-                val result = when (val extracted = loader()) {
-                    is ArtworkExtractionResult.Loaded -> ArtworkResult.Loaded(extracted.bitmap)
-                    ArtworkExtractionResult.Missing -> ArtworkResult.Missing
-                    ArtworkExtractionResult.Failed -> {
-                        ready.complete(ArtworkResult.Missing)
-                        return@decode
+            withContext(artworkWorkers) {
+                decodeLimiter.decodeAndWrite(priority, load = {
+                    val result = when (val extracted = loader()) {
+                        is ArtworkExtractionResult.Loaded -> ArtworkResult.Loaded(extracted.bitmap)
+                        ArtworkExtractionResult.Missing -> ArtworkResult.Missing
+                        ArtworkExtractionResult.Failed -> {
+                            ready.complete(ArtworkResult.Missing)
+                            return@decodeAndWrite null
+                        }
                     }
-                }
-                remember(key, result)
-                // Publish before encoding, but keep the permit until the write finishes.
-                ready.complete(result)
-                if (useDiskCache) ArtworkDiskCache.put(context, key, result)
+                    remember(key, result)
+                    ready.complete(result)
+                    result.takeIf { useDiskCache }
+                }) { result -> ArtworkDiskCache.put(context, key, result) }
             }
         }
         val newRequest = Request(priority, ready, cacheJob)
@@ -1035,7 +1063,7 @@ private object ArtworkCache {
         } else {
             cacheJob.cancel()
         }
-        return request.await(foreground)
+        return request.await(foreground, prefetch)
     }
 
     @Synchronized
@@ -1159,9 +1187,7 @@ private object ArtworkDiskCache {
                 true
             }.getOrDefault(false)
         }
-        if (written) {
-            maintainAfterWrite(directory)
-        }
+        if (written) maintain(context, written = true)
     }
 
     private fun directory(context: Context): File? {
@@ -1169,20 +1195,17 @@ private object ArtworkDiskCache {
         if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
             return null
         }
-        if (initialized.compareAndSet(false, true)) {
-            synchronized(maintenanceLock) {
-                trim(directory)
-            }
-        }
         return directory
     }
 
-    private fun maintainAfterWrite(directory: File) {
-        if (writesSinceMaintenance.incrementAndGet() < DISK_MAINTENANCE_INTERVAL) return
+    /** Scan only after publishing a hit or finishing a write, never ahead of the first read. */
+    fun maintain(context: Context, written: Boolean) {
+        val first = initialized.compareAndSet(false, true)
+        if (!first && (!written || writesSinceMaintenance.incrementAndGet() < DISK_MAINTENANCE_INTERVAL)) return
         synchronized(maintenanceLock) {
-            if (writesSinceMaintenance.get() >= DISK_MAINTENANCE_INTERVAL) {
+            if (first || writesSinceMaintenance.get() >= DISK_MAINTENANCE_INTERVAL) {
                 writesSinceMaintenance.set(0)
-                trim(directory)
+                directory(context)?.let(::trim)
             }
         }
     }

@@ -17,12 +17,17 @@ out/
 *.md
 !README.md
 !README.en.md
+!README.ja.md
 
 # Gradle and Kotlin caches
 .gradle/
 .kotlin/
 **/build/
 local.properties
+
+# Python caches
+__pycache__/
+*.pyc
 
 # Native build output
 .externalNativeBuild/

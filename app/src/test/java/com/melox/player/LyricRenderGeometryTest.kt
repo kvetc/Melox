@@ -13,6 +13,10 @@ import com.melox.player.ui.screen.playback.lyricRevealPosition
 import com.melox.player.ui.screen.playback.lyricUsesJoinedGlyphs
 import com.melox.player.ui.screen.playback.lyricEffectGeometryScale
 import com.melox.player.ui.screen.playback.lyricForegroundFadeWidthPx
+import com.melox.player.ui.screen.playback.lyricWaitingDotCenters
+import com.melox.player.ui.screen.playback.lyricWaitingDotSizeSp
+import com.melox.player.ui.screen.playback.lyricWaitingDotsCenterFromNextTop
+import com.melox.player.ui.screen.playback.lyricWaitingRevealBounds
 import com.melox.player.ui.screen.playback.lyricGraphemeRanges
 import com.melox.player.ui.screen.playback.lyricTextChunks
 import com.melox.player.ui.screen.playback.lyricWordEffects
@@ -20,6 +24,7 @@ import com.melox.player.ui.screen.playback.lyricChunkTimeMs
 import com.melox.player.ui.screen.playback.lyricFadeBounds
 import com.melox.player.ui.screen.playback.lyricGlyphRevealProgress
 import com.melox.player.ui.screen.playback.lyricRevealFloatOffset
+import com.melox.player.ui.screen.playback.lyricReadingLift
 import com.melox.player.ui.screen.playback.lyricGlyphVisualBounds
 import com.melox.player.ui.screen.playback.lyricGlyphRenderWindow
 import com.melox.player.ui.screen.playback.lyricWrappedRowDistance
@@ -40,6 +45,63 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricRenderGeometryTest {
+    @Test
+    fun waitingDotsAreCenteredInTheMainTextAreaOfAnUnannotatedRow() {
+        for ((lineHeight, padding, diameter) in listOf(
+            Triple(21, 11, 8f), Triple(28, 12, 12f), Triple(42, 14, 20f), Triple(57, 25, 25f),
+        )) {
+            val center = lyricWaitingDotsCenterFromNextTop(lineHeight, padding)
+            val slotTop = -(lineHeight + 2 * padding)
+            val radius = diameter * 0.5f
+            assertEquals(padding + (lineHeight - diameter) * 0.5f, center - radius - slotTop, 0f)
+            assertEquals(center - radius - slotTop, -(center + radius), 0f)
+        }
+    }
+
+    @Test
+    fun waitingDotsShareOneRevealAndKeepEachFinishedDotLit() {
+        for (diameter in listOf(8f, 11.713f, 20f)) {
+            var previousOpaqueEdge = 0f
+            for (step in 0..1000) {
+                val fade = lyricWaitingRevealBounds(diameter, step / 1000f, 24f)
+                assertTrue(fade.startX >= previousOpaqueEdge)
+                previousOpaqueEdge = fade.startX
+            }
+            val middleComplete = lyricWaitingRevealBounds(diameter, 0.9f, 24f)
+            assertTrue(middleComplete.startX >= 2f * diameter)
+            val end = lyricWaitingRevealBounds(diameter, 1f, 24f)
+            assertEquals(LyricFadeBounds(3f * diameter, 3f * diameter), end)
+            assertEquals(1f, lyricGlyphRevealProgress(2f * diameter, 3f * diameter, end), 0f)
+        }
+    }
+
+    @Test
+    fun waitingDotsScaleWithLyricTextAndUseTheShapedGlyphCenters() {
+        assertEquals(8f, lyricWaitingDotSizeSp(18f), 0.001f)
+        assertEquals(12f, lyricWaitingDotSizeSp(24f), 0.001f)
+        assertEquals(20f, lyricWaitingDotSizeSp(36f), 0.001f)
+        assertEquals(listOf(12f, 35f, 61f), lyricWaitingDotCenters(listOf(12f, 35f, 61f), 12f, 24f))
+        assertEquals(listOf(12f, 36f, 60f), lyricWaitingDotCenters(listOf(12f), 12f, 24f))
+        assertEquals(listOf(90f, 65f, 40f), lyricWaitingDotCenters(listOf(90f, 65f), 90f, -25f))
+        assertEquals(listOf(65f, 90f, 40f), lyricWaitingDotCenters(listOf(65f, 90f), 65f, -25f))
+    }
+
+    @Test
+    fun miniHighlightReusesOnlyIdenticalDrawsAcrossGapsAndSeeks() {
+        val spans = listOf(
+            LyricTimedDistance(100, 400, 0f, 40f),
+            LyricTimedDistance(900, 1_200, 40f, 90f),
+            LyricTimedDistance(1_100, 1_600, 90f, 120f),
+        )
+        val clock = LyricParagraphClock(spans)
+        val reference = LyricParagraphClock(spans)
+        for (time in (0L..2_000L) + (2_000L downTo 0L)) {
+            val sample = clock.highlightSampleTime(time)
+            if (time in 400L..899L) assertEquals(899L, sample)
+            assertEquals(reference.distanceAt(time), clock.distanceAt(sample), 0f)
+        }
+    }
+
     @Test
     fun pronunciationFragmentsShareOneOriginalClockInsteadOfRestartingAtTheSameTime() {
         val clock = LyricParagraphClock(listOf(
@@ -284,6 +346,11 @@ class LyricRenderGeometryTest {
                 val offsets = (0..1_000).map { step ->
                     val fade = lyricFadeBounds(0f, width, width * step / 1_000f, 36f)
                     val current = lyricRevealFloatOffset(lyricGlyphRevealProgress(left, right, fade))
+                    for (strength in listOf(0f, 0.5f, 1f)) {
+                        val glyphTop = 72f + current * strength - 72f * (1f + 0.1f * strength)
+                        val readingBottom = -12f + lyricReadingLift(current, 72f, 1.1f, strength)
+                        assertEquals(12f, glyphTop - readingBottom, 0.0001f)
+                    }
                     assertTrue(current <= previous + 0.00001f)
                     assertTrue(previous - current < 0.1f)
                     previous = current

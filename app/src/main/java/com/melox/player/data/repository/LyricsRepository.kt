@@ -23,6 +23,8 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
 
 data class LyricsRequest(
     val mediaId: String,
@@ -40,9 +42,10 @@ data class LyricsRequest(
 class LyricsRepository(context: Context) {
     private val contentResolver = context.applicationContext.contentResolver
     private val musicRepository by lazy { MusicRepository(context.applicationContext) }
+    private val inFlight = ConcurrentHashMap<LyricsRequest, CompletableDeferred<LyricsDocument?>>()
 
     @Suppress("DEPRECATION")
-    internal suspend fun loadForPlayback(request: LyricsRequest): LyricsDocument? {
+    internal suspend fun loadForPlayback(request: LyricsRequest, refresh: Boolean = false): LyricsDocument? {
         val uri = Uri.parse(request.contentUri)
         val location = if (uri.scheme == "file") {
             uri.path?.let(::File)?.let { it.name to it.parent }
@@ -70,15 +73,27 @@ class LyricsRepository(context: Context) {
         val libraryTrack = if (location?.second == null && request.mediaId.toLongOrNull() != null) {
             musicRepository.loadCachedMusic()?.firstOrNull { it.contentUri == request.contentUri }
         } else null
-        return load(
-            request.copy(
-                fileName = location?.first ?: libraryTrack?.fileName,
-                folderPath = location?.second ?: libraryTrack?.folderPath,
-            ),
+        val resolved = request.copy(
+            fileName = location?.first ?: libraryTrack?.fileName,
+            folderPath = location?.second ?: libraryTrack?.folderPath,
         )
+        return if (refresh) readDocument(resolved) else load(resolved)
     }
 
     suspend fun load(request: LyricsRequest): LyricsDocument? {
+        val result = CompletableDeferred<LyricsDocument?>()
+        inFlight.putIfAbsent(request, result)?.let { return it.await() }
+        try {
+            return readDocument(request).also { result.complete(it) }
+        } catch (failure: Throwable) {
+            result.completeExceptionally(failure)
+            throw failure
+        } finally {
+            inFlight.remove(request, result)
+        }
+    }
+
+    private fun readDocument(request: LyricsRequest): LyricsDocument? {
         var readFailure: Exception? = null
         val failedSources = mutableSetOf<LyricsSource>()
         lyricsSourceOrder(request.sourcePriority).forEach { source ->
@@ -87,7 +102,12 @@ class LyricsRepository(context: Context) {
                     LyricsSource.EMBEDDED -> readEmbedded(request)
                     LyricsSource.SIDECAR -> readSidecar(request)
                 }
-                if (document != null) return document
+                if (document != null) {
+                    val namedCantonese = request.fileName?.let {
+                        it.contains("粤语") || it.contains("粵語") || it.contains("Cantonese", ignoreCase = true)
+                    } == true
+                    return if (namedCantonese && document.language == null) document.copy(language = "yue") else document
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (exception: Exception) {
@@ -101,12 +121,16 @@ class LyricsRepository(context: Context) {
 
     private fun readEmbedded(request: LyricsRequest): LyricsDocument? {
         val properties = readTagLibLyrics(request.contentUri)
-        return parseEmbeddedLyrics(
+        val document = parseEmbeddedLyrics(
             candidates = embeddedLyricsCandidates(properties),
             durationMs = request.durationMs,
             translations = embeddedLyricsCandidates(properties, translation = true),
             formatPriority = request.formatPriority,
-        )
+        ) ?: return null
+        val language = properties["LANGUAGE"]?.firstOrNull()?.trim()?.lowercase()
+        return if (document.language == null && language in setOf("yue", "ja", "jpn", "cantonese", "粤语", "粵語")) {
+            document.copy(language = language)
+        } else document
     }
 
     private fun readSidecar(request: LyricsRequest): LyricsDocument? {

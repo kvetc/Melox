@@ -16,6 +16,7 @@ import com.melox.player.ui.screen.playback.lyricMergePhoneticTracks
 import com.melox.player.ui.screen.playback.lyricPhoneticTimings
 import com.melox.player.ui.screen.playback.LyricParagraphClock
 import com.melox.player.ui.screen.playback.lyricStableRenderPositionMs
+import com.melox.player.ui.screen.playback.lyricViewportPlaybackFrame
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -375,8 +376,9 @@ class TtmlCompatibilityTest {
             20_000L to emptyList<Int>(),
         )
         for ((position, expected) in expectedActiveLines) {
-            assertEquals(expected, doc.playbackFrame(position).activeLineIndices)
-            assertEquals(doc.visualFocusLineIndex(position), doc.playbackFrame(position).anchorIndex)
+            val frame = doc.lyricViewportPlaybackFrame(position, false, null)
+            assertEquals(expected, frame.activeLineIndices)
+            assertEquals(doc.visualFocusLineIndex(position), frame.anchorIndex)
         }
     }
 
