@@ -30,6 +30,9 @@ import com.melox.player.data.library.FolderSortField
 import com.melox.player.data.library.MusicSortConfig
 import com.melox.player.data.library.MusicSortField
 import com.melox.player.model.AppSettings
+import com.melox.player.model.ArtworkLyricTextSizeRange
+import com.melox.player.model.DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP
+import com.melox.player.model.DesktopLyricsDisplay
 import com.melox.player.model.TrackTransitionMode
 import com.melox.player.model.TrackTransitionSettings
 import com.melox.player.model.TransientAudioFocusBehavior
@@ -46,10 +49,15 @@ import com.melox.player.model.resolveStoredNavigationStyle
 import android.os.Build
 import com.melox.player.model.availableBottomBarStyle
 import com.melox.player.model.BottomBarStyle
-import com.melox.player.model.DefaultHomePage
+import com.melox.player.model.BottomBarTab
+import com.melox.player.model.VISIBLE_BOTTOM_BAR_TABS
+import com.melox.player.model.normalizeBottomBarOrder
+import com.melox.player.model.parseBottomBarOrder
+import com.melox.player.model.defaultHomePageChoices
+import com.melox.player.model.resolveDefaultHomePage
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.CoverShape
-import com.melox.player.model.DynamicFlowStyle
+import com.melox.player.model.PlaybackColorStyle
 import com.melox.player.model.LyricsFormatPriority
 import com.melox.player.model.LyricsSourcePriority
 import com.melox.player.model.NavigationTransitionStyle
@@ -140,8 +148,10 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    private fun decodeSettings(preferences: Preferences): AppSettings =
-        AppSettings(
+    private fun decodeSettings(preferences: Preferences): AppSettings {
+        val bottomBarItemCount = (preferences[Keys.BottomBarItemCount] ?: VISIBLE_BOTTOM_BAR_TABS).coerceIn(4, 5)
+        val bottomBarOrder = parseBottomBarOrder(preferences[Keys.BottomBarOrder], bottomBarItemCount)
+        return AppSettings(
             themeMode = preferences[Keys.ThemeMode]
                 ?.let { storedValue ->
                     enumValueOrDefault(storedValue, ThemeMode.SYSTEM)
@@ -174,9 +184,14 @@ class SettingsRepository(context: Context) {
                 }
                 ?: PlaybackBackgroundStyle.DYNAMIC_FLOW,
             dynamicFlowStyle = preferences[Keys.DynamicFlowStyle]
-                ?.let { enumValueOrDefault(it, DynamicFlowStyle.DARK) }
-                ?: DynamicFlowStyle.DARK,
+                ?.let { enumValueOrDefault(it, PlaybackColorStyle.ADAPTIVE) }
+                ?: PlaybackColorStyle.ADAPTIVE,
+            allowRectangularImmersiveArtwork = preferences[Keys.AllowRectangularImmersiveArtwork] ?: true,
+            immersiveBackgroundStyle = preferences[Keys.ImmersiveBackgroundStyle]
+                ?.let { enumValueOrDefault(it, PlaybackColorStyle.ADAPTIVE) }
+                ?: PlaybackColorStyle.ADAPTIVE,
             showSongListArtwork = preferences[Keys.ShowSongListArtwork] ?: true,
+            allowRectangularSongListArtwork = preferences[Keys.AllowRectangularSongListArtwork] ?: true,
             coverShape = preferences[Keys.CoverShape]
                 ?.let { enumValueOrDefault(it, CoverShape.DEFAULT) }
                 ?: if (preferences[Keys.CircularArtwork] == true) {
@@ -199,6 +214,7 @@ class SettingsRepository(context: Context) {
                 mode = preferences[Keys.TrackTransitionMode]
                     ?.let { enumValueOrDefault(it, TrackTransitionMode.DEFAULT) } ?: TrackTransitionMode.DEFAULT,
                 crossfadeSeconds = (preferences[Keys.CrossfadeSeconds] ?: 4).coerceIn(3, 10),
+                smartTransitionOnRepeatOne = preferences[Keys.SmartTransitionOnRepeatOne] ?: true,
             ),
             audioFocusEnabled = preferences[Keys.AudioFocusEnabled] ?: true,
             transientAudioFocusBehavior = preferences[Keys.TransientAudioFocusBehavior]
@@ -207,6 +223,8 @@ class SettingsRepository(context: Context) {
             equalizerGains = List(10) { band -> preferences[Keys.EqualizerBands[band]]?.let { (it * 2).roundToInt().coerceIn(-12, 12) / 2f } ?: 0f },
             replayGainEnabled = preferences[Keys.ReplayGainEnabled] ?: DEFAULT_REPLAY_GAIN_ENABLED,
             autoPlayOnStart = preferences[Keys.AutoPlayOnStart] ?: false,
+            previousTrackRestarts = preferences[Keys.PreviousTrackRestarts] ?: false,
+            startPlaybackFromBeginning = preferences[Keys.StartPlaybackFromBeginning] ?: false,
             terminateOnTaskRemoved = preferences[Keys.TerminateOnTaskRemoved] ?: false,
             showNotificationPlaybackModeButton =
                 preferences[Keys.ShowNotificationPlaybackModeButton] ?: true,
@@ -230,13 +248,24 @@ class SettingsRepository(context: Context) {
             leftAlignPlayerTitle = preferences[Keys.LeftAlignPlayerTitle] ?: false,
             hideControlsOnLyrics = preferences[Keys.HideControlsOnLyrics] ?: false,
             showLyricsTranslation = preferences[Keys.ShowLyricsTranslation] ?: true,
+            autoLyricsReading = preferences[Keys.AutoLyricsReading] ?: true,
             showLyricsRomanization = preferences[Keys.ShowLyricsRomanization] ?: true,
             lyricsTranslationLanguage = preferences[Keys.LyricsTranslationLanguage]
                 ?.let { enumValueOrDefault(it, LyricsTranslationLanguage.AUTO) }
                 ?: LyricsTranslationLanguage.AUTO,
             showMiniPlayerLyrics = preferences[Keys.ShowMiniPlayerLyrics] ?: true,
             showArtworkLyrics = preferences[Keys.ShowArtworkLyrics] ?: false,
+            artworkLyricTextSizeSp = (preferences[Keys.ArtworkLyricTextSizeSp] ?: DEFAULT_ARTWORK_LYRIC_TEXT_SIZE_SP)
+                .coerceIn(ArtworkLyricTextSizeRange),
+            showNotificationLyrics = preferences[Keys.ShowNotificationLyrics] ?: false,
             showDesktopLyrics = preferences[Keys.ShowDesktopLyrics] ?: false,
+            showDesktopLyricsTranslation = preferences[Keys.ShowDesktopLyricsTranslation] ?: true,
+            autoDesktopLyricsReading = preferences[Keys.AutoDesktopLyricsReading] ?: true,
+            desktopLyricsDisplay = preferences[Keys.DesktopLyricsDisplayMode]
+                ?.let { enumValueOrDefault(it, DesktopLyricsDisplay.ALWAYS) } ?: DesktopLyricsDisplay.ALWAYS,
+            hideDesktopLyricsWhenPaused = preferences[Keys.HideDesktopLyricsWhenPaused] ?: false,
+            hideDesktopLyricsWithoutLyrics = preferences[Keys.HideDesktopLyricsWithoutLyrics] ?: false,
+            keepPlayerScreenOn = preferences[Keys.KeepPlayerScreenOn] ?: false,
             desktopLyricsLocked = preferences[Keys.DesktopLyricsLocked] ?: false,
             desktopLyricsTextArgb = preferences[Keys.DesktopLyricsTextArgb] ?: -1,
             desktopLyricsTextSizeSp = (preferences[Keys.DesktopLyricsTextSizeSp] ?: 18).coerceIn(12, 24),
@@ -256,6 +285,8 @@ class SettingsRepository(context: Context) {
                     enumValueOrDefault(storedValue, LyricsFormatPriority.LRC)
                 }
                 ?: LyricsFormatPriority.LRC,
+            bottomBarOrder = bottomBarOrder,
+            bottomBarItemCount = bottomBarItemCount,
             selectedBottomBarStyle = resolveStoredNavigationStyle(
                 stored = preferences[Keys.NavigationBarStyle],
                 legacyStyle = preferences[Keys.BottomBarStyle],
@@ -317,12 +348,9 @@ class SettingsRepository(context: Context) {
             playlistSortConfigs = decodePlaylistSortConfigs(
                 preferences[Keys.PlaylistSortConfigs].orEmpty(),
             ),
-            defaultHomePage = preferences[Keys.DefaultHomePage]
-                ?.let { storedValue ->
-                    enumValueOrDefault(storedValue, DefaultHomePage.HOME)
-                }
-                ?: DefaultHomePage.HOME,
+            defaultHomePage = resolveDefaultHomePage(preferences[Keys.DefaultHomePage], bottomBarOrder, bottomBarItemCount),
         )
+    }
 
     suspend fun loadSettings(): AppSettings = settings.first()
 
@@ -540,14 +568,26 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    suspend fun setDynamicFlowStyle(style: DynamicFlowStyle) {
+    suspend fun setDynamicFlowStyle(style: PlaybackColorStyle) {
         dataStore.edit { preferences ->
             preferences[Keys.DynamicFlowStyle] = style.name
         }
     }
 
+    suspend fun setAllowRectangularImmersiveArtwork(allowed: Boolean) {
+        dataStore.edit { it[Keys.AllowRectangularImmersiveArtwork] = allowed }
+    }
+
+    suspend fun setImmersiveBackgroundStyle(style: PlaybackColorStyle) {
+        dataStore.edit { it[Keys.ImmersiveBackgroundStyle] = style.name }
+    }
+
     suspend fun setShowSongListArtwork(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowSongListArtwork] = enabled }
+    }
+
+    suspend fun setAllowRectangularSongListArtwork(allowed: Boolean) {
+        dataStore.edit { it[Keys.AllowRectangularSongListArtwork] = allowed }
     }
 
     suspend fun setCircularArtwork(enabled: Boolean) {
@@ -604,8 +644,20 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.CrossfadeSeconds] = seconds.coerceIn(3, 10) }
     }
 
+    suspend fun setSmartTransitionOnRepeatOne(enabled: Boolean) {
+        dataStore.edit { it[Keys.SmartTransitionOnRepeatOne] = enabled }
+    }
+
     suspend fun setAutoPlayOnStart(enabled: Boolean) {
         dataStore.edit { it[Keys.AutoPlayOnStart] = enabled }
+    }
+
+    suspend fun setPreviousTrackRestarts(enabled: Boolean) {
+        dataStore.edit { it[Keys.PreviousTrackRestarts] = enabled }
+    }
+
+    suspend fun setStartPlaybackFromBeginning(enabled: Boolean) {
+        dataStore.edit { it[Keys.StartPlaybackFromBeginning] = enabled }
     }
 
     suspend fun setAudioFocusEnabled(enabled: Boolean) {
@@ -704,8 +756,40 @@ class SettingsRepository(context: Context) {
         dataStore.edit { it[Keys.ShowArtworkLyrics] = enabled }
     }
 
+    suspend fun setArtworkLyricTextSize(sizeSp: Int) {
+        dataStore.edit { it[Keys.ArtworkLyricTextSizeSp] = sizeSp.coerceIn(ArtworkLyricTextSizeRange) }
+    }
+
+    suspend fun setShowNotificationLyrics(enabled: Boolean) {
+        dataStore.edit { it[Keys.ShowNotificationLyrics] = enabled }
+    }
+
     suspend fun setShowDesktopLyrics(enabled: Boolean) {
         dataStore.edit { it[Keys.ShowDesktopLyrics] = enabled }
+    }
+
+    suspend fun setShowDesktopLyricsTranslation(enabled: Boolean) {
+        dataStore.edit { it[Keys.ShowDesktopLyricsTranslation] = enabled }
+    }
+
+    suspend fun setAutoDesktopLyricsReading(enabled: Boolean) {
+        dataStore.edit { it[Keys.AutoDesktopLyricsReading] = enabled }
+    }
+
+    suspend fun setDesktopLyricsDisplay(display: DesktopLyricsDisplay) {
+        dataStore.edit { it[Keys.DesktopLyricsDisplayMode] = display.name }
+    }
+
+    suspend fun setHideDesktopLyricsWhenPaused(enabled: Boolean) {
+        dataStore.edit { it[Keys.HideDesktopLyricsWhenPaused] = enabled }
+    }
+
+    suspend fun setHideDesktopLyricsWithoutLyrics(enabled: Boolean) {
+        dataStore.edit { it[Keys.HideDesktopLyricsWithoutLyrics] = enabled }
+    }
+
+    suspend fun setKeepPlayerScreenOn(enabled: Boolean) {
+        dataStore.edit { it[Keys.KeepPlayerScreenOn] = enabled }
     }
 
     suspend fun setDesktopLyricsLocked(locked: Boolean) {
@@ -732,6 +816,10 @@ class SettingsRepository(context: Context) {
 
     suspend fun setLyricsTranslationLanguage(language: LyricsTranslationLanguage) {
         dataStore.edit { it[Keys.LyricsTranslationLanguage] = language.name }
+    }
+
+    suspend fun setAutoLyricsReading(enabled: Boolean) {
+        dataStore.edit { it[Keys.AutoLyricsReading] = enabled }
     }
 
     suspend fun setShowLyricsRomanization(enabled: Boolean) {
@@ -767,6 +855,29 @@ class SettingsRepository(context: Context) {
     suspend fun setLyricsFormatPriority(priority: LyricsFormatPriority) {
         dataStore.edit { preferences ->
             preferences[Keys.LyricsFormatPriority] = priority.name
+        }
+    }
+
+    suspend fun setBottomBarOrder(order: List<BottomBarTab>) {
+        val count = settings.first().bottomBarItemCount
+        val normalized = normalizeBottomBarOrder(order, count)
+        dataStore.edit { preferences ->
+            preferences[Keys.BottomBarOrder] = normalized.joinToString(",") { tab -> tab.name }
+            preferences[Keys.DefaultHomePage] = resolveDefaultHomePage(
+                preferences[Keys.DefaultHomePage], normalized, count,
+            ).name
+        }
+    }
+
+    suspend fun setBottomBarItemCount(count: Int) {
+        val normalizedCount = count.coerceIn(4, 5)
+        dataStore.edit { preferences ->
+            val order = normalizeBottomBarOrder(parseBottomBarOrder(preferences[Keys.BottomBarOrder]), normalizedCount)
+            preferences[Keys.BottomBarItemCount] = normalizedCount
+            preferences[Keys.BottomBarOrder] = order.joinToString(",") { it.name }
+            preferences[Keys.DefaultHomePage] = resolveDefaultHomePage(
+                preferences[Keys.DefaultHomePage], order, normalizedCount,
+            ).name
         }
     }
 
@@ -871,9 +982,11 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    suspend fun setDefaultHomePage(defaultHomePage: DefaultHomePage) {
+    suspend fun setDefaultHomePage(defaultHomePage: BottomBarTab) {
         dataStore.edit { preferences ->
-            preferences[Keys.DefaultHomePage] = defaultHomePage.name
+            val count = (preferences[Keys.BottomBarItemCount] ?: 4).coerceIn(4, 5)
+            val choices = parseBottomBarOrder(preferences[Keys.BottomBarOrder], count).defaultHomePageChoices(count)
+            if (defaultHomePage in choices) preferences[Keys.DefaultHomePage] = defaultHomePage.name
         }
     }
 
@@ -960,7 +1073,10 @@ class SettingsRepository(context: Context) {
         val DynamicColorSource = stringPreferencesKey("dynamic_color_source")
         val PlaybackBackgroundStyle = stringPreferencesKey("playback_background_style")
         val DynamicFlowStyle = stringPreferencesKey("dynamic_flow_style")
+        val AllowRectangularImmersiveArtwork = booleanPreferencesKey("allow_rectangular_immersive_artwork")
+        val ImmersiveBackgroundStyle = stringPreferencesKey("immersive_background_style")
         val ShowSongListArtwork = booleanPreferencesKey("show_song_list_artwork")
+        val AllowRectangularSongListArtwork = booleanPreferencesKey("allow_rectangular_song_list_artwork")
         val CircularArtwork = booleanPreferencesKey("circular_artwork")
         val CoverShape = stringPreferencesKey("cover_shape")
         val ArtworkFlipAnimation = booleanPreferencesKey("artwork_flip_animation")
@@ -974,11 +1090,14 @@ class SettingsRepository(context: Context) {
         val PlaybackPauseFade = booleanPreferencesKey("playback_pause_fade")
         val TrackTransitionMode = stringPreferencesKey("track_transition_mode")
         val CrossfadeSeconds = intPreferencesKey("crossfade_seconds")
+        val SmartTransitionOnRepeatOne = booleanPreferencesKey("smart_transition_on_repeat_one")
         val AudioFocusEnabled = booleanPreferencesKey("audio_focus_enabled")
         val TransientAudioFocusBehavior = stringPreferencesKey("transient_audio_focus_behavior")
         val EqualizerBands = List(10) { androidx.datastore.preferences.core.floatPreferencesKey("equalizer_band_$it") }
         val ReplayGainEnabled = booleanPreferencesKey("replay_gain_enabled")
         val AutoPlayOnStart = booleanPreferencesKey("auto_play_on_start")
+        val PreviousTrackRestarts = booleanPreferencesKey("previous_track_restarts")
+        val StartPlaybackFromBeginning = booleanPreferencesKey("start_playback_from_beginning")
         val TerminateOnTaskRemoved = booleanPreferencesKey("terminate_on_task_removed")
         val ShowNotificationPlaybackModeButton =
             booleanPreferencesKey("show_notification_playback_mode_button")
@@ -996,11 +1115,20 @@ class SettingsRepository(context: Context) {
         val LeftAlignPlayerTitle = booleanPreferencesKey("left_align_player_title")
         val HideControlsOnLyrics = booleanPreferencesKey("hide_controls_on_lyrics")
         val ShowLyricsTranslation = booleanPreferencesKey("show_lyrics_translation")
+        val AutoLyricsReading = booleanPreferencesKey("auto_lyrics_reading")
         val ShowLyricsRomanization = booleanPreferencesKey("show_lyrics_romanization")
         val LyricsTranslationLanguage = stringPreferencesKey("lyrics_translation_language")
         val ShowMiniPlayerLyrics = booleanPreferencesKey("show_mini_player_lyrics")
         val ShowArtworkLyrics = booleanPreferencesKey("show_artwork_lyrics")
+        val ArtworkLyricTextSizeSp = intPreferencesKey("artwork_lyric_text_size_sp")
+        val ShowNotificationLyrics = booleanPreferencesKey("show_notification_lyrics")
         val ShowDesktopLyrics = booleanPreferencesKey("show_desktop_lyrics")
+        val ShowDesktopLyricsTranslation = booleanPreferencesKey("show_desktop_lyrics_translation")
+        val AutoDesktopLyricsReading = booleanPreferencesKey("auto_desktop_lyrics_reading")
+        val DesktopLyricsDisplayMode = stringPreferencesKey("desktop_lyrics_display")
+        val HideDesktopLyricsWhenPaused = booleanPreferencesKey("hide_desktop_lyrics_when_paused")
+        val HideDesktopLyricsWithoutLyrics = booleanPreferencesKey("hide_desktop_lyrics_without_lyrics")
+        val KeepPlayerScreenOn = booleanPreferencesKey("keep_player_screen_on")
         val DesktopLyricsLocked = booleanPreferencesKey("desktop_lyrics_locked")
         val DesktopLyricsTextArgb = intPreferencesKey("desktop_lyrics_text_argb")
         val DesktopLyricsTextSizeSp = intPreferencesKey("desktop_lyrics_text_size_sp")
@@ -1015,6 +1143,7 @@ class SettingsRepository(context: Context) {
         val LyricsFormatPriority = stringPreferencesKey("lyrics_sidecar_format_priority")
         val NavigationBarStyle = stringPreferencesKey("navigation_bar_style")
         val BottomBarStyle = stringPreferencesKey("bottom_bar_style")
+        val BottomBarOrder = stringPreferencesKey("bottom_bar_order")
         val BlurEnabled = booleanPreferencesKey("blur_enabled")
         val FloatingBottomBar = booleanPreferencesKey("floating_bottom_bar")
         val NavigationRailExpanded = booleanPreferencesKey("navigation_rail_expanded")
@@ -1032,6 +1161,7 @@ class SettingsRepository(context: Context) {
         val BlockedFolderPaths = stringSetPreferencesKey("blocked_folder_paths")
         val HiddenTrackUris = stringSetPreferencesKey("hidden_track_uris")
         val DefaultHomePage = stringPreferencesKey("default_home_page")
+        val BottomBarItemCount = intPreferencesKey("bottom_bar_item_count")
         val MusicSortField = intPreferencesKey("music_sort_field")
         val MusicSortDescending = booleanPreferencesKey("music_sort_descending")
         val LibrarySplitView = booleanPreferencesKey("library_split_view")

@@ -15,6 +15,9 @@ import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
 internal const val LYRIC_ROW_DAMPING_RATIO = 0.86f
+internal const val LYRIC_FOCUS_SCALE_IN_DURATION_MS = 750
+internal const val LYRIC_FOCUS_SCALE_OUT_DURATION_MS = 420
+internal const val LYRIC_FOCUS_ALPHA_ANIMATION_DURATION_MS = 180
 
 /** Acknowledgement changes pending state, but not this centering identity. */
 internal data class LyricCenteringEvent(
@@ -71,23 +74,29 @@ internal class LyricRowMotion {
     }
 
     private class RunningRow(val row: Row, stiffness: Float, val waitNanos: Long) {
-        private var animation = row.springTo(stiffness, row.target)
+        // A stationary row needs no old trajectory while waiting for its cascade deadline.
+        private var animation = if (row.target == row.translation.floatValue && row.velocity == 0f) {
+            null
+        } else row.springTo(stiffness, row.target)
         private var switched = false
         private val stiffness = stiffness
 
         fun sample(elapsedNanos: Long): Boolean {
             if (!switched && elapsedNanos >= waitNanos) {
                 // Sample the old trajectory at the exact deadline, even after a slow frame.
-                row.translation.floatValue = animation.getValueFromNanos(waitNanos)
-                row.velocity = animation.getVelocityVectorFromNanos(waitNanos).value
+                animation?.let {
+                    row.translation.floatValue = it.getValueFromNanos(waitNanos)
+                    row.velocity = it.getVelocityVectorFromNanos(waitNanos).value
+                }
                 row.target = 0f
                 animation = row.springTo(stiffness, 0f)
                 switched = true
             }
+            val spring = animation ?: return false
             val playTime = if (switched) elapsedNanos - waitNanos else elapsedNanos
-            row.translation.floatValue = animation.getValueFromNanos(playTime)
-            row.velocity = animation.getVelocityVectorFromNanos(playTime).value
-            return switched && animation.isFinishedFromNanos(playTime)
+            row.translation.floatValue = spring.getValueFromNanos(playTime)
+            row.velocity = spring.getVelocityVectorFromNanos(playTime).value
+            return switched && spring.isFinishedFromNanos(playTime)
         }
     }
 

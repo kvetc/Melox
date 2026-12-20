@@ -9,21 +9,15 @@ import androidx.compose.runtime.setValue
 import com.melox.player.data.library.AlbumGroup
 import com.melox.player.data.library.ArtistGroup
 import com.melox.player.data.library.FolderGroup
+import com.melox.player.model.BottomBarTab
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavKey
 
-internal const val HOME_TAB_INDEX = 0
-internal const val SONGS_TAB_INDEX = 1
-internal const val LIBRARY_TAB_INDEX = 2
-internal const val SETTINGS_TAB_INDEX = 3
-internal const val ROOT_TAB_COUNT = 4
-
 internal fun rootPagerUserScrollEnabled(
-    selectedPage: Int,
+    selectedTab: BottomBarTab,
     homeRecommendationGestureActive: Boolean,
-): Boolean = selectedPage != HOME_TAB_INDEX ||
-    !homeRecommendationGestureActive
+): Boolean = selectedTab != BottomBarTab.HOME || !homeRecommendationGestureActive
 
 internal fun shouldTriggerTabSwitchHaptic(
     enabled: Boolean,
@@ -34,6 +28,7 @@ internal fun shouldTriggerTabSwitchHaptic(
 @Serializable
 internal enum class AppRoute {
     ROOT,
+    SONGS,
     SCAN_SETTINGS,
     MUSIC_STATISTICS,
     LISTENING_STATISTICS,
@@ -41,13 +36,16 @@ internal enum class AppRoute {
     AUDIO_OUTPUT,
     EQUALIZER,
     THEME_SETTINGS,
+    PLAYBACK_STYLE_SETTINGS,
     INTERFACE_STYLE, // Saved routes from older versions redirect to Theme Settings.
     MAIN_BACKGROUND,
     LYRICS_SETTINGS,
     LYRICS_INTERFACE,
+    CONTENT_SETTINGS,
+    SETTINGS_HOME,
     LABORATORY,
     ABOUT,
-    BACKUP, // Keep the saved route readable while the backup screen is unavailable.
+    BACKUP,
     ALBUM_DETAIL,
     ARTIST_DETAIL,
     FOLDER_DETAIL,
@@ -104,10 +102,35 @@ internal fun selectedSidebarShortcut(
 ): Int? = destinations.asReversed()
     .firstNotNullOfOrNull { destination -> sidebarRoutes.indexOf(destination.route).takeIf { it >= 0 } }
 
-internal fun sidebarShortcutPrimaryPage(route: AppRoute?): Int? = when (route) {
-    AppRoute.PLAYLISTS -> HOME_TAB_INDEX
-    AppRoute.ALBUMS, AppRoute.ARTISTS, AppRoute.FOLDERS -> LIBRARY_TAB_INDEX
+internal val BottomBarTab.standaloneRoute: AppRoute?
+    get() = when (this) {
+        BottomBarTab.PLAYLISTS -> AppRoute.PLAYLISTS
+        BottomBarTab.ALBUMS -> AppRoute.ALBUMS
+        BottomBarTab.ARTISTS -> AppRoute.ARTISTS
+        BottomBarTab.FOLDERS -> AppRoute.FOLDERS
+        else -> null
+    }
+
+internal fun sidebarShortcutPrimaryTab(route: AppRoute?): BottomBarTab? = when (route) {
+    AppRoute.PLAYLISTS -> BottomBarTab.HOME
+    AppRoute.ALBUMS, AppRoute.ARTISTS, AppRoute.FOLDERS -> BottomBarTab.LIBRARY
     else -> null
+}
+
+internal fun secondaryBottomBarTabs(visibleTabs: List<BottomBarTab>): List<BottomBarTab> = buildList {
+    val visible = visibleTabs.toSet()
+    for (tab in visibleTabs) {
+        val children = when (tab) {
+            BottomBarTab.HOME -> listOf(BottomBarTab.PLAYLISTS)
+            BottomBarTab.LIBRARY -> listOf(
+                BottomBarTab.ALBUMS,
+                BottomBarTab.ARTISTS,
+                BottomBarTab.FOLDERS,
+            )
+            else -> emptyList()
+        }
+        children.filterNot { it in visible }.forEach { if (it !in this) add(it) }
+    }
 }
 
 internal fun synchronizeAppNavBackStack(

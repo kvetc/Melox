@@ -2,16 +2,20 @@ package com.melox.player.ui.component.playback
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import com.melox.player.R
 import com.melox.player.model.PlaybackQueueItem
 import com.melox.player.ui.component.library.currentPlaceholderArtworkPalette
+import com.melox.player.ui.component.library.normalizeArtworkTargetSize
 import com.melox.player.ui.component.library.rememberArtworkBitmapLoadState
 import com.melox.player.ui.component.library.rememberFullPlayerArtworkBitmapPixels
 import com.melox.player.ui.component.library.rememberPlaceholderArtworkBitmapLoadState
-import java.lang.ref.WeakReference
+import com.melox.player.ui.screen.playback.ImmersiveArtworkBackdrops
 
 private val samePlaybackArtwork: (Bitmap, Bitmap) -> Boolean = { first, second -> first === second }
 
@@ -39,7 +43,7 @@ internal fun rememberPlaybackArtworkTransitions(
     fullPlayerMounted: Boolean,
     fullPlayerActive: Boolean,
     animateMiniArtwork: Boolean,
-    prepareArtwork: (suspend (Bitmap, Boolean) -> Unit)?,
+    immersiveBackdrops: ImmersiveArtworkBackdrops?,
 ): Pair<ArtworkTransitionState<Bitmap>, ArtworkTransitionState<Bitmap>> {
     val artwork = rememberArtworkBitmapLoadState(
         contentUri = item?.contentUri.orEmpty(),
@@ -48,13 +52,19 @@ internal fun rememberPlaybackArtworkTransitions(
         size = PLAYER_FULL_ARTWORK_REQUEST_SIZE,
         foreground = true,
     )
+    val thumbnail = artwork.bitmap
+    val thumbnailBackdropReady = rememberImmersiveThumbnailReady(thumbnail, immersiveBackdrops)
+    val thumbnailSize = with(LocalDensity.current) {
+        normalizeArtworkTargetSize(PLAYER_FULL_ARTWORK_REQUEST_SIZE.roundToPx())
+    }
     val fullPlayerArtwork = rememberFullPlayerArtworkBitmapPixels(
         contentUri = item?.contentUri.orEmpty(),
         dateModifiedEpochSeconds = item?.dateModifiedEpochSeconds ?: 0L,
         fileSizeBytes = item?.fileSizeBytes ?: 0L,
         targetSizePx = fullPlayerTargetSizePx,
         enabled = item != null && fullPlayerMounted && fullPlayerTargetSizePx > 0 &&
-            (prepareArtwork == null || fullPlayerActive),
+            fullPlayerTargetSizePx != thumbnailSize &&
+            (immersiveBackdrops == null || fullPlayerActive),
     )
     val placeholderPalette = currentPlaceholderArtworkPalette()
     val placeholder = if (item == null || artwork.bitmap == null) {
@@ -65,7 +75,7 @@ internal fun rememberPlaybackArtworkTransitions(
     } else null
     val thumbnailReady = if (item == null) placeholder?.isLoading == false
     else !artwork.isLoading && (artwork.bitmap != null || placeholder?.isLoading == false)
-    val miniArtwork = if (prepareArtwork != null) {
+    val miniArtwork = if (immersiveBackdrops != null) {
         // The mini player can present its decoded image before the full player has a backdrop.
         rememberPlaybackArtworkState(
             contentUri = item?.contentUri,
@@ -79,23 +89,34 @@ internal fun rememberPlaybackArtworkTransitions(
     } else null
     if (miniArtwork != null && !fullPlayerMounted) return miniArtwork to miniArtwork
 
-    // A cold opening already has the current thumbnail when the mini player shows it.
-    val initialFullArtwork = remember(artwork.bitmap, item?.contentUri, prepareArtwork) {
-        if (prepareArtwork != null && item != null) {
-            artwork.bitmap?.let { ArtworkTarget(it, item.contentUri) }
-        } else null
-    }
+    // Seed the first frame with the thumbnail and its already prepared backdrop.
+    val initialFullArtwork = thumbnail?.takeIf {
+        immersiveBackdrops != null && thumbnailBackdropReady && item != null
+    }?.let { ArtworkTarget(it, item?.contentUri) }
     val fullArtwork = rememberPlaybackArtworkState(
         contentUri = item?.contentUri,
-        artwork = fullPlayerArtwork ?: artwork.bitmap,
+        artwork = fullPlayerArtwork ?: thumbnail,
         placeholder = placeholder?.bitmap,
-        ready = (prepareArtwork == null || fullPlayerActive) && (fullPlayerArtwork != null || thumbnailReady),
+        ready = fullPlayerArtwork != null || thumbnailReady && thumbnailBackdropReady,
         flipAnimationEnabled = flipAnimationEnabled,
         direction = direction,
-        prepareArtwork = prepareArtwork,
+        animate = immersiveBackdrops == null || fullPlayerActive,
+        prepareFullResolutionBackdrop = immersiveBackdrops.takeIf { fullPlayerArtwork != null },
         initialTarget = initialFullArtwork,
     )
     return (miniArtwork ?: fullArtwork) to fullArtwork
+}
+
+@Composable
+internal fun rememberImmersiveThumbnailReady(
+    bitmap: Bitmap?,
+    backdrops: ImmersiveArtworkBackdrops?,
+): Boolean {
+    if (bitmap == null || backdrops == null) return true
+
+    // Prepare the palette and small texture while the mini player is on screen.
+    LaunchedEffect(bitmap, backdrops) { backdrops.prepare(bitmap, waitForRaster = false) }
+    return backdrops.preparedPalette(bitmap) != null
 }
 
 @Composable
@@ -107,21 +128,20 @@ private fun rememberPlaybackArtworkState(
     flipAnimationEnabled: Boolean,
     direction: Int,
     animate: Boolean = true,
-    prepareArtwork: (suspend (Bitmap, Boolean) -> Unit)? = null,
+    prepareFullResolutionBackdrop: ImmersiveArtworkBackdrops? = null,
     initialTarget: ArtworkTarget<Bitmap>? = null,
 ): ArtworkTransitionState<Bitmap> {
     val usesPlaceholder = contentUri == null || artwork == null && placeholder != null
     val target = playbackArtworkTarget(contentUri, artwork, placeholder, R.drawable.ic_album_placeholder)
     val source = target.value
-    val seededThumbnail = remember { initialTarget?.value?.let { WeakReference(it) } }
-    val readyToPublish = if (ready && !usesPlaceholder && source != null && prepareArtwork != null) {
-        val prepared by produceState<Bitmap?>(null, source, prepareArtwork) {
-            // An already visible thumbnail can refine in place. Incoming covers retain
-            // their complete raster before the full player starts the song crossfade.
-            prepareArtwork(source, seededThumbnail?.get() !== source)
-            value = source
+    val readyToPublish = if (ready && !usesPlaceholder && source != null && prepareFullResolutionBackdrop != null) {
+        key(source, prepareFullResolutionBackdrop) {
+            val prepared by produceState(false) {
+                prepareFullResolutionBackdrop.prepare(source)
+                value = true
+            }
+            prepared
         }
-        prepared === source
     } else {
         ready
     }

@@ -64,11 +64,18 @@
     <string name="playlist_sort_action">プレイリストを並べ替え</string>
     <string name="playlist_sort_custom">手動</string>
     <string name="playlist_more_actions">プレイリストの操作</string>
+    <string name="playlist_export">エクスポート</string>
+    <string name="playlist_import">プレイリストをインポート</string>
+    <string name="playlist_export_txt_details">曲情報（TXT）</string>
+    <string name="playlist_export_success">プレイリストをエクスポートしました</string>
+    <string name="playlist_export_failed">プレイリストをエクスポートできませんでした</string>
+    <string name="playlist_import_result">%2$d 曲中 %1$d 曲をインポートしました</string>
+    <string name="playlist_import_failed">プレイリストをインポートできませんでした</string>
     <string name="playlist_add_collection">すべてプレイリストに追加</string>
     <plurals name="playlist_song_count">
         <item quantity="other">%1$d 曲</item>
     </plurals>
-    <plurals name="playlist_card_song_count">
+    <plurals name="short_song_count">
         <item quantity="other">%1$d 曲</item>
     </plurals>
 
@@ -235,6 +242,7 @@
     <string name="settings_haptic_feedback_summary">下部ナビゲーションのタブを切り替えると振動します</string>
     <string name="settings_section_other">その他</string>
     <string name="settings_section_playback">再生</string>
+    <string name="settings_playback_style_title">再生画面スタイル</string>
     <string name="settings_audio_output_title">オーディオ出力</string>
     <string name="settings_audio_focus_title">オーディオフォーカス</string>
     <string name="settings_audio_focus_summary">ほかのアプリが音声出力を優先するときに再生を一時停止します。システムの同時音声再生設定が優先される場合があります</string>
@@ -249,6 +257,12 @@
     <string name="playback_speed_reset">再生速度を 1 倍に戻す</string>
     <string name="playback_speed_title">再生速度</string>
     <string name="settings_playback_behavior_title">再生動作</string>
+    <string name="settings_playback_controls_section">再生コントロール</string>
+    <string name="settings_previous_track_restarts_title">前の曲で先頭に戻る</string>
+    <string name="settings_previous_track_restarts_summary">再生が5秒を超えている場合、前の曲ボタンで先頭に戻ります</string>
+    <string name="settings_start_from_beginning_title">起動後に先頭から再生</string>
+    <string name="settings_start_from_beginning_summary">起動するたびに曲の再生位置を先頭に戻します</string>
+    <string name="settings_notification_buttons_section">通知ボタン</string>
     <string name="settings_auto_play_title">自動再生</string>
     <string name="settings_auto_play_summary">アプリを起動すると前回の曲を続きから再生します</string>
     <string name="settings_terminate_on_task_removed_title">最近使ったアプリから削除したときに終了</string>
@@ -261,8 +275,7 @@
     <string name="language_title">言語</string>
     <string name="language_follow_system">システム設定に従う</string>
     <string name="settings_default_home_title">起動時の画面</string>
-    <string name="settings_theme_settings_title">テーマ設定</string>
-    <string name="settings_theme_settings_summary">アプリの外観をカスタマイズ</string>
+    <string name="settings_theme_settings_title">外観</string>
     <string name="settings_about_title">アプリについて</string>
     <string name="backup_title">バックアップと復元</string>
     <string name="backup_location">バックアップの保存先</string>
@@ -271,11 +284,12 @@
     <string name="backup_change_location">保存先を変更</string>
     <string name="backup_use_default_location">既定の保存先を使用</string>
     <string name="backup_section">バックアップ</string>
+    <string name="backup_summary">プレイリスト、再生統計、設定をバックアップ</string>
     <string name="backup_restore_section">復元</string>
     <string name="backup_restore_scope_title">復元するデータを選択</string>
     <string name="backup_settings">設定</string>
     <string name="backup_all">すべて</string>
-    <string name="backup_restore_confirm_message">選択したデータがバックアップの内容で上書きされます。</string>
+    <string name="backup_restore_confirm_message">選択したデータがバックアップの内容で上書きされます</string>
     <string name="backup_saved">バックアップが完了しました</string>
     <string name="backup_restored">復元が完了しました</string>
     <string name="backup_permission_denied">Downloads フォルダにバックアップを保存するには、ストレージへのアクセスを許可してください。</string>
@@ -308,7 +322,8 @@
     <string name="settings_section_playback_interface">プレーヤーの表示</string>
     <string name="settings_circular_artwork_title">丸いジャケット</string>
     <string name="settings_cover_shape_title">ジャケットの形</string>
-    <string name="settings_cover_shape_default">自動</string>
+    <string name="settings_playback_style_default">標準</string>
+    <string name="settings_allow_rectangular_artwork">長方形のジャケットを許可</string>
     <string name="settings_cover_shape_rounded">正方形</string>
     <string name="settings_cover_shape_circle">円形</string>
     <string name="settings_cover_shape_immersive">没入型</string>
@@ -322,6 +337,9 @@
     <string name="settings_dynamic_flow_style_title">背景のスタイル</string>
     <string name="settings_dynamic_flow_light">ライト</string>
     <string name="settings_dynamic_flow_dark">ダーク</string>
+    <string name="settings_immersive_background_style">背景スタイル</string>
+    <string name="settings_playback_color_light">ライト</string>
+    <string name="settings_playback_color_dark">ダーク</string>
     <string name="settings_dynamic_flow_adaptive">自動</string>
     <string name="settings_dynamic_color_title">ダイナミックカラー</string>
     <string name="settings_dynamic_color_summary">選んだ色の取得元に合わせてアプリの配色を変更します</string>
@@ -452,6 +470,7 @@
     <string name="track_transition_default">標準</string>
     <string name="track_transition_crossfade">クロスフェード</string>
     <string name="track_transition_smart">スマート切り替え</string>
+    <string name="track_transition_smart_repeat_one">1曲リピート時にスマート切り替えを使う</string>
     <string name="track_transition_duration">クロスフェードの長さ</string>
     <string name="track_transition_experimental">試験的な機能</string>
     <string name="track_transition_seconds">%1$d 秒</string>
@@ -467,6 +486,9 @@
     <string name="playback_timer_confirm">確認</string>
     <string name="player_title_left_aligned">曲名を左揃えにする</string>
     <string name="lyrics_translation">歌詞の翻訳</string>
+    <string name="lyrics_reading_auto">自動ふりがな</string>
+    <string name="lyrics_reading_summary">日本語のローマ字と広東語の粵拼を自動表示</string>
+    <string name="lyrics_romanization_summary">歌詞に含まれるローマ字を表示</string>
     <string name="lyrics_romanization">ローマ字表記を表示</string>
     <string name="lyrics_size">歌詞の文字サイズ</string>
     <string name="lyrics_size_value">%1$dsp</string>
@@ -491,6 +513,12 @@
     <string name="lyrics_source_external">外部の歌詞ファイル</string>
     <string name="lyrics_format_priority">優先する歌詞形式</string>
     <string name="settings_lyrics_entry_title">歌詞</string>
+    <string name="settings_content_title">コンテンツ</string>
+    <string name="settings_bottom_bar_management">ボトムバーの管理</string>
+    <string name="settings_bottom_bar_requires_home_or_settings">ボトムバーにホームまたは設定を残してください</string>
+    <string name="settings_bottom_bar_reorder">ドラッグして並べ替え</string>
+    <string name="settings_bottom_bar_move_up">上へ移動</string>
+    <string name="settings_bottom_bar_move_down">下へ移動</string>
     <string name="settings_lyrics_title">歌詞</string>
     <string name="settings_custom_background_title">メイン画面の背景</string>
     <string name="settings_background_choose_image">画像を選択</string>
@@ -510,12 +538,22 @@
     <string name="lyrics_display_section">歌詞の表示</string>
     <string name="lyrics_desktop">フローティング歌詞</string>
     <string name="lyrics_desktop_edit">フローティング歌詞をカスタマイズ</string>
+    <string name="lyrics_desktop_close">フローティング歌詞を閉じる</string>
     <string name="lyrics_desktop_lock">フローティング歌詞を固定</string>
     <string name="lyrics_desktop_text_color">文字色</string>
     <string name="lyrics_desktop_text_size">文字サイズ</string>
     <string name="lyrics_desktop_text_size_value">%1$d sp</string>
     <string name="lyrics_desktop_permission_unavailable">他のアプリの上に表示するための設定を開けませんでした</string>
-    <string name="lyrics_artwork_page">ジャケット画面に歌詞を表示</string>
+    <string name="lyrics_artwork_page">ジャケット画面のミニ歌詞</string>
+    <string name="lyrics_artwork_text_size">ミニ歌詞の文字サイズ</string>
+    <string name="lyrics_notification">通知欄の歌詞</string>
+    <string name="lyrics_desktop_display">フローティング歌詞の表示</string>
+    <string name="lyrics_desktop_display_always">常に表示</string>
+    <string name="lyrics_desktop_hide_on_player">再生画面では非表示</string>
+    <string name="lyrics_desktop_hide_in_app">アプリ内では非表示</string>
+    <string name="lyrics_desktop_hide_when_paused">一時停止中は非表示</string>
+    <string name="lyrics_desktop_hide_without_lyrics">インストゥルメンタルや歌詞のない曲では非表示</string>
+    <string name="settings_keep_player_screen_on">再生画面でスリープしない</string>
     <string name="lyrics_artwork_page_summary">縦向きのときだけ表示します</string>
     <string name="song_menu_management">曲のメニューをカスタマイズ</string>
     <string name="lyrics_editor_music_tag">Music Tag Editor</string>

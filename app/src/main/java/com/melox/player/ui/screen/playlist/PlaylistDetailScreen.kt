@@ -5,6 +5,7 @@ import top.yukonga.miuix.kmp.icon.symbol.*
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import android.net.Uri
 import android.widget.Toast
+import com.melox.player.ui.component.showToast
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -52,10 +53,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melox.player.R
+import com.melox.player.data.playlist.PlaylistFileFormat
 import com.melox.player.data.library.ArtistGroup
-import com.melox.player.data.library.SearchMatch
 import com.melox.player.data.library.musicSectionKey
-import com.melox.player.data.library.rankSearchResults
 import com.melox.player.data.library.SongSearchFields
 import com.melox.player.data.playlist.PlaylistSortConfig
 import com.melox.player.data.playlist.PlaylistSortField
@@ -66,7 +66,6 @@ import com.melox.player.data.playlist.sortPlaylistTracks
 import com.melox.player.model.LocalPlaylist
 import com.melox.player.model.MusicTrack
 import com.melox.player.model.QueueInsertion
-import com.melox.player.model.ResolvedPlaylistTrack
 import com.melox.player.ui.component.library.LibrarySearchBar
 import com.melox.player.ui.component.library.LibrarySearchButton
 import com.melox.player.ui.component.library.publishLibraryBottomSearchAction
@@ -82,11 +81,13 @@ import com.melox.player.ui.component.library.MusicLocationAction
 import com.melox.player.ui.component.library.MusicTrackRow
 import com.melox.player.ui.component.library.PreserveSortScrollPosition
 import com.melox.player.ui.component.library.ResetSearchResultScroll
+import com.melox.player.ui.component.library.rememberLibrarySearch
 import com.melox.player.ui.component.library.LocalSongListFileNameVisible
 import com.melox.player.ui.component.library.SelectionActionsAnimatedContent
 import com.melox.player.ui.component.library.SelectionNavigationIconAnimatedContent
 import com.melox.player.ui.component.library.TrackActionsOverlay
 import com.melox.player.ui.component.library.TrackSelectionActions
+import com.melox.player.ui.component.library.UnindexedScrollBar
 import com.melox.player.ui.component.library.toggleAllTrackSelection
 import com.melox.player.ui.component.library.toggleTrackSelection
 import com.melox.player.ui.component.playlist.PlaylistNameDialog
@@ -154,7 +155,7 @@ fun PlaylistDetailScreen(
                 } else {
                     R.string.playlist_custom_cover_failed
                 }
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                showToast(context, message, Toast.LENGTH_SHORT)
             }
         }
     }
@@ -163,9 +164,8 @@ fun PlaylistDetailScreen(
     var searchFocused by remember(playlist.id) { mutableStateOf(false) }
     val scrollBehavior = rememberSearchTopBarScrollBehavior(searchVisible)
     val listState = rememberLazyListState()
-    val searchListState = rememberLazyListState()
     val density = LocalDensity.current
-    val resolvedTracks = remember(playlist, libraryTracks, readableContentUris) {
+    val resolvedTracks = remember(playlist.entries, libraryTracks, readableContentUris) {
         resolvePlaylistTracks(playlist, libraryTracks, readableContentUris)
     }
     val unavailableDescription = stringResource(R.string.playlist_unavailable)
@@ -176,6 +176,8 @@ fun PlaylistDetailScreen(
     val persistedDisplayedTracks = remember(resolvedTracks, sortConfig) {
         sortPlaylistTracks(resolvedTracks, sortConfig)
     }
+    val exportTracks = remember(persistedDisplayedTracks) { persistedDisplayedTracks.map { it.track } }
+    val exportPlaylist = rememberPlaylistExport(playlist.id, playlist.name, exportTracks)
     var selectedEntryIds by remember(playlist.id) {
         mutableStateOf<Set<String>>(emptySet())
     }
@@ -344,12 +346,6 @@ fun PlaylistDetailScreen(
                     } else {
                         playlist.name
                     },
-                    onTitleDoubleClick = {
-                        listState.requestScrollToItem(0)
-                        searchListState.requestScrollToItem(0)
-                        scrollBehavior.state.heightOffset = 0f
-                        scrollBehavior.state.contentOffset = 0f
-                    },
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         SelectionNavigationIconAnimatedContent(
@@ -430,6 +426,7 @@ fun PlaylistDetailScreen(
                                             coverPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                         },
                                         onDelete = { showDelete = true },
+                                        onExport = exportPlaylist,
                                     )
                                 }
                             },
@@ -464,23 +461,14 @@ fun PlaylistDetailScreen(
             rememberBlurBackdrop(captureCoordinates = { locationCaptureCoordinates })
         } else null
         val selectingTracks = editingAllowed && selectionMode
-        val (resultTracks, playbackTracks) = remember(displayedTracks, searchQuery, searchFields) {
-            when {
-                searchQuery == null -> displayedTracks to displayedTracks
-                searchQuery.isBlank() -> emptyList<ResolvedPlaylistTrack>() to emptyList()
-                else -> {
-                    val playbackOrder = mutableListOf<ResolvedPlaylistTrack>()
-                    val ranked = displayedTracks.rankSearchResults(searchQuery) { item, keyword ->
-                        val rank = searchFields.match(item.track, keyword)
-                        if (rank != SearchMatch.NONE) playbackOrder.add(item)
-                        rank
-                    }
-                    ranked to playbackOrder
-                }
-            }
-        }
+        val songs = rememberLibrarySearch(
+            displayedTracks, searchDraft, searchQuery, searchFields, matchedQueue = true,
+        ) { item, keyword -> searchFields.match(item.track, keyword) }
+        val resultTracks = songs.displayed
+        val playbackTracks = songs.queue
         val contentListState = if (searchQuery == null) listState else {
-            ResetSearchResultScroll(searchQuery, searchListState)
+            val searchListState = rememberLazyListState()
+            ResetSearchResultScroll(songs.query, searchListState)
             searchListState
         }
         val indexBottomPadding = maxOf(
@@ -616,6 +604,13 @@ fun PlaylistDetailScreen(
                     modifier = Modifier
                         .align(Alignment.TopEnd),
                 )
+            } else if (selectionAllowed && displayedTracks.isNotEmpty()) {
+                UnindexedScrollBar(
+                    state = contentListState,
+                    contentPadding = padding,
+                    scrollBehavior = scrollBehavior,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
             }
             MusicLocationAction(
                 visible = locationVisible,
@@ -708,13 +703,30 @@ private fun RowScope.PlaylistActionsButton(
     onRename: () -> Unit,
     onCustomCover: () -> Unit,
     onDelete: () -> Unit,
+    onExport: (PlaylistFileFormat) -> Unit,
 ) {
     OverlayIconDropdownMenu(
-        entry = DropdownEntry(listOf(
-            DropdownItem(text = stringResource(R.string.playlist_rename), onClick = onRename),
-            DropdownItem(text = stringResource(R.string.playlist_custom_cover), onClick = onCustomCover),
-            DropdownItem(text = stringResource(R.string.playlist_delete), onClick = onDelete),
-        )),
+        entries = listOf(
+            DropdownEntry(listOf(
+                DropdownItem(text = stringResource(R.string.playlist_rename), onClick = onRename),
+                DropdownItem(text = stringResource(R.string.playlist_custom_cover), onClick = onCustomCover),
+                DropdownItem(text = stringResource(R.string.playlist_delete), onClick = onDelete),
+            )),
+            DropdownEntry(listOf(
+                DropdownItem(
+                    text = stringResource(R.string.playlist_export),
+                    children = PlaylistFileFormat.entries.map { format ->
+                        DropdownItem(
+                            text = if (format == PlaylistFileFormat.TXT_DETAILS) {
+                                stringResource(R.string.playlist_export_txt_details)
+                            } else format.name,
+                            onClick = { onExport(format) },
+                        )
+                    },
+                ),
+            )),
+        ),
+        collapseOnSelection = true,
     ) {
         Icon(MiuixIcons.Symbol.More.toImageVector(), stringResource(R.string.playlist_more_actions), Modifier.topBarIconSize())
     }

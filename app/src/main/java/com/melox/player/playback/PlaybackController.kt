@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.collection.MutableLongIntMap
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -76,6 +77,7 @@ class PlaybackController(context: Context) {
     private val queueProjection = PlaybackQueueProjection()
     private var timerCommandSerial = 0L
     private var timerCommandPending = false
+    private var previousTrackRestarts = false
 
     private val trackDirection = TrackChangeDirectionState()
     private var playbackIteration = 0L
@@ -183,11 +185,12 @@ class PlaybackController(context: Context) {
     ) {
         if (startIndex !in tracks.indices) return
         cancelHomeRecommendationPlayback()
+        val sourceMode = requestedMode ?: mutableState.value.playbackMode
         val sourceItems = tracks.mapIndexed { index, track ->
             track.toPlaybackQueueItem(
                 context = applicationContext,
                 sourceOrder = index.toDouble(),
-                playbackMode = mutableState.value.playbackMode,
+                playbackMode = sourceMode,
             )
         }
         withController { controller ->
@@ -197,11 +200,12 @@ class PlaybackController(context: Context) {
                 PlaybackModeMemory.set(playbackMode)
                 mutableState.value = mutableState.value.copy(playbackMode = playbackMode)
             }
-            val reordered = reorderQueueForPlaybackMode(
-                queue = sourceItems.map { it.copy(playbackMode = playbackMode) },
-                currentIndex = startIndex,
-                targetMode = playbackMode,
-            )
+            // Freshly assigned source orders are already contiguous and sorted.
+            val reordered = if (playbackMode == sourceMode && playbackMode != PlaybackMode.RANDOM) {
+                ReorderedPlaybackQueue(sourceItems, startIndex)
+            } else {
+                reorderQueueForPlaybackMode(sourceItems, startIndex, playbackMode)
+            }
             controller.setMediaItems(
                 reordered.queue.map(PlaybackQueueItem::toMediaItem),
                 reordered.currentIndex,
@@ -232,13 +236,12 @@ class PlaybackController(context: Context) {
                     playbackMode = playbackMode,
                 )
                 if (queueTracks.isEmpty()) return@launch
-                val sourceOrderByTrackId = allTracks
-                    .mapIndexed { index, track -> track.id to index.toDouble() }
-                    .toMap()
+                val sourceOrderByTrackId = MutableLongIntMap(allTracks.size)
+                allTracks.forEachIndexed { index, track -> sourceOrderByTrackId[track.id] = index }
                 val mediaItems = queueTracks.map { track ->
                     track.toPlaybackQueueItem(
                         context = applicationContext,
-                        sourceOrder = sourceOrderByTrackId.getValue(track.id),
+                        sourceOrder = sourceOrderByTrackId[track.id].toDouble(),
                         playbackMode = playbackMode,
                     ).toMediaItem()
                 }
@@ -278,7 +281,12 @@ class PlaybackController(context: Context) {
         if (!play && mutableSleepTimerState.value.extending) cancelSleepTimer(interrupted = true)
         if (mutablePlaybackPauseFade.value) {
             pendingPlaybackIntent = play
-            mutableState.value = mutableState.value.copy(playWhenReady = play, isPlaying = play)
+            val previous = mutableState.value
+            mutableState.value = previous.copy(
+                playWhenReady = play,
+                isPlaying = play,
+                positionAdvancingOverride = previous.isPlaybackPositionAdvancing.takeIf { it != play },
+            )
             playbackIntentTimeoutJob?.cancel()
             playbackIntentTimeoutJob = scope.launch {
                 delay(1_000L)
@@ -305,7 +313,11 @@ class PlaybackController(context: Context) {
         if (speed !in PLAYBACK_SPEED_VALUES) return
         val request = ++speedRequestSerial
         pendingPlaybackSpeed = speed
-        mutableState.value = mutableState.value.copy(playbackSpeed = speed)
+        val previous = mutableState.value
+        mutableState.value = previous.copy(
+            playbackSpeed = speed,
+            positionSpeedOverride = previous.playbackPositionSpeed.takeIf { it != speed },
+        )
         pendingSpeedTimeoutJob?.cancel()
         pendingSpeedTimeoutJob = scope.launch {
             delay(1_500L)
@@ -407,7 +419,17 @@ class PlaybackController(context: Context) {
 
     fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs.coerceAtLeast(0L)) }
 
-    fun previous() = skipTrack(-1)
+    fun setPreviousTrackRestarts(enabled: Boolean) {
+        previousTrackRestarts = enabled
+    }
+
+    fun previous(): Boolean {
+        if (previousTrackRestarts && state.value.positionMs > 5_000L) {
+            seekTo(0L)
+            return true
+        }
+        return skipTrack(-1)
+    }
 
     fun next() = skipTrack(1)
 
@@ -572,19 +594,25 @@ class PlaybackController(context: Context) {
             ?: queue.getOrNull(player.currentMediaItemIndex)?.durationMs
             ?: 0L
         val positionMs = player.currentPosition.coerceAtLeast(0L)
+        val positionSpeed = player.playbackParameters.speed
+        val displayedSpeed = pendingPlaybackSpeed ?: positionSpeed
         trackDirection.observeCurrentItem(player.currentMediaItem?.mediaId, player.currentMediaItemIndex)
+        val positionAdvancing = player.isPlaying
+        val displayedPlaying = pendingPlaybackIntent ?: positionAdvancing
         val liveState = PlaybackUiState(
             queue = queue,
             currentIndex = player.currentMediaItemIndex.takeIf { queue.isNotEmpty() } ?: -1,
-            isPlaying = pendingPlaybackIntent ?: player.isPlaying,
+            isPlaying = displayedPlaying,
             playWhenReady = pendingPlaybackIntent ?: player.playWhenReady,
             positionMs = positionMs,
             playbackIteration = playbackIteration,
             positionDiscontinuityRevision = positionDiscontinuityRevision,
             trackChangeDirection = trackDirection.direction,
             smartTransitionId = controller?.sessionExtras?.getLong(EXTRA_SMART_TRANSITION) ?: 0L,
+            positionAdvancingOverride = positionAdvancing.takeIf { it != displayedPlaying },
             positionUpdateElapsedRealtimeMs = SystemClock.elapsedRealtime(),
-            playbackSpeed = pendingPlaybackSpeed ?: player.playbackParameters.speed,
+            playbackSpeed = displayedSpeed,
+            positionSpeedOverride = positionSpeed.takeIf { it != displayedSpeed },
             floatOutputActive = floatOutputActive,
             audioSessionId = player.audioSessionId,
             durationMs = duration.coerceAtLeast(0L),
@@ -920,14 +948,20 @@ internal fun reorderQueueForPlaybackMode(
 ): ReorderedPlaybackQueue {
     if (queue.isEmpty()) return ReorderedPlaybackQueue(emptyList(), -1)
     val currentItem = queue.getOrNull(currentIndex) ?: queue.first()
-    val reordered = when (targetMode) {
-        PlaybackMode.ORDER -> queue.sortedBy(PlaybackQueueItem::sourceOrder)
-        PlaybackMode.REPEAT_ONE -> queue.sortedBy(PlaybackQueueItem::sourceOrder)
-        PlaybackMode.RANDOM -> buildList(queue.size) {
-            add(currentItem)
-            addAll(queue.filterNot { it.isSameQueueSlot(currentItem) }.shuffled(random))
+    val reordered = ArrayList<PlaybackQueueItem>(queue.size)
+    when (targetMode) {
+        PlaybackMode.ORDER, PlaybackMode.REPEAT_ONE -> {
+            queue.mapTo(reordered) { it.withPlaybackMode(targetMode) }
+            reordered.sortBy(PlaybackQueueItem::sourceOrder)
         }
-    }.map { it.copy(playbackMode = targetMode) }
+        PlaybackMode.RANDOM -> {
+            for (item in queue) {
+                if (!item.isSameQueueSlot(currentItem)) reordered.add(item.withPlaybackMode(targetMode))
+            }
+            reordered.shuffle(random)
+            reordered.add(0, currentItem.withPlaybackMode(targetMode))
+        }
+    }
     return ReorderedPlaybackQueue(
         queue = reordered,
         currentIndex = reordered.indexOfFirst { it.isSameQueueSlot(currentItem) }

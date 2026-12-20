@@ -50,6 +50,9 @@ data class LyricPlaybackFrame(
     val anchorLineIndices: List<Int> = if (anchorIndex >= 0) listOf(anchorIndex) else emptyList(),
 )
 
+/** Original UTF-16 offsets, independent of playback word boundaries. */
+data class LyricReading(val start: Int, val end: Int, val text: String)
+
 data class LyricLine(
     val agent: String,
     val startTimeMs: Long,
@@ -64,6 +67,7 @@ data class LyricLine(
     val songPart: String? = null,
     val language: String? = null,
     val hasWordTiming: Boolean = words.isNotEmpty(),
+    val readings: List<LyricReading> = emptyList(),
 ) {
     val displayText: String
         get() = text ?: words.joinToString(separator = "") { word ->
@@ -172,6 +176,11 @@ data class LyricLine(
     }
 }
 
+internal const val LYRIC_INTERLUDE_THRESHOLD_MS = 5_000L
+internal const val LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS = 500L
+
+internal data class LyricInterlude(val nextIndex: Int, val startMs: Long, val endMs: Long)
+
 data class LyricsDocument(
     val lines: List<LyricLine>,
     val format: LyricsFormat,
@@ -207,6 +216,9 @@ data class LyricsDocument(
     fun playbackFrame(positionMs: Long, advance: Boolean = false): LyricPlaybackFrame =
         (if (advance) earlyPlaybackTimeline else playbackTimeline).frameAt(positionMs)
 
+    internal fun nextPlaybackBoundary(positionMs: Long, advance: Boolean): Long =
+        (if (advance) earlyPlaybackTimeline else playbackTimeline).nextBoundary(positionMs)
+
     /** Presentation only: seeking, words and auxiliary tracks retain their parsed timestamps. */
     fun displayStartTimeMs(index: Int, advance: Boolean = false): Long =
         if (advance) earlyLineStarts[index] else lines[index].startTimeMs
@@ -219,6 +231,27 @@ data class LyricsDocument(
             ends[index] = maxOf(line.endTimeMs, ends.getOrElse(index - 1) { Long.MIN_VALUE })
         }
     }
+
+    // Each wait belongs to the upcoming lyric. Index zero is the intro, never an outro.
+    private val interludes by lazy {
+        Array(lines.size) { index ->
+            val start = if (index == 0) 0L else prefixEndTimes[index - 1]
+            val end = lines[index].startTimeMs
+            if ((index == 0 || !lines[index].isBackground) && end - start > LYRIC_INTERLUDE_THRESHOLD_MS) {
+                LyricInterlude(index, start, end)
+            } else null
+        }
+    }
+
+    internal fun interludeAt(positionMs: Long): LyricInterlude? =
+        interludes.getOrNull(lastLineIndexAtOrBefore(positionMs) + 1)?.takeIf { positionMs >= it.startMs }
+
+    internal fun visibleInterludeAt(positionMs: Long): LyricInterlude? =
+        interludeAt(positionMs)?.let { interlude ->
+            val delay = if (interlude.nextIndex == 0) 0L else LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS
+            interlude.takeIf { positionMs >= it.startMs + delay }
+                ?.copy(startMs = interlude.startMs + delay)
+        }
 
     fun currentLineIndex(positionMs: Long): Int {
         if (lines.isEmpty() || positionMs < lines.first().startTimeMs) return -1
@@ -322,8 +355,6 @@ private fun earlyLyricLineStarts(document: LyricsDocument): LongArray {
     return starts
 }
 
-internal const val LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS = 500L
-
 /** Resolve all active vocals once per boundary; display frames only perform a binary search. */
 private class LyricPlaybackTimeline(
     document: LyricsDocument,
@@ -345,25 +376,21 @@ private class LyricPlaybackTimeline(
     init {
         val hasAdvance = document.lines.indices.any { displayStarts[it] < document.lines[it].startTimeMs }
         val displayEnds = LongArray(document.lines.size) { document.lines[it].endTimeMs }
-        if (!document.isDuet) {
-            for (index in 0 until document.lines.lastIndex) {
-                val nextStart = document.lines[index + 1].startTimeMs
-                if (document.lines[index].endTimeMs <= nextStart) {
-                    displayEnds[index] = minOf(
-                        nextStart,
-                        displayEnds[index] + LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS,
-                    )
-                }
-            }
-        }
         if (hasAdvance) {
-            document.lines.indices.filterNot { document.lines[it].isBackground }.zipWithNext { previous, next ->
+            var previous = -1
+            for (next in document.lines.indices) {
+                if (document.lines[next].isBackground) continue
+                if (previous < 0) {
+                    previous = next
+                    continue
+                }
                 val lastWord = document.lines[previous].words.lastOrNull()
                 if (lastWord != null && displayStarts[next] < document.lines[next].startTimeMs) {
                     // End old emphasis at handoff, but never cut off a word that is still singing.
                     displayEnds[previous] = minOf(displayEnds[previous],
                         maxOf(displayStarts[next], lastWord.endTimeMs))
                 }
+                previous = next
             }
         }
         val boundaries = java.util.TreeMap<Long, Boundary>()
@@ -387,7 +414,7 @@ private class LyricPlaybackTimeline(
         var anchorLines = initial.anchorLineIndices
         times = boundaries.keys.toLongArray()
         frames = boundaries.map { (time, boundary) ->
-            active.removeAll(boundary.ends.toSet())
+            for (index in boundary.ends) active.remove(index)
             active.addAll(boundary.starts)
             if (document.format == LyricsFormat.TTML) {
                 // An ending short part must never pull scrolling back to an older long part.
@@ -399,7 +426,8 @@ private class LyricPlaybackTimeline(
                         else active.filter { index -> !hasMainVocals || !document.lines[index].isBackground }
                     }
             } else {
-                anchor = document.visualFocusLineIndex(time)
+                anchor = document.interludeAt(time)?.let { (it.nextIndex - 1).coerceAtLeast(0) }
+                    ?: document.visualFocusLineIndex(time)
                 if (hasAdvance) {
                     val earlyAnchor = active.lastOrNull { displayStarts[it] < document.lines[it].startTimeMs }
                     if (earlyAnchor != null) anchor = maxOf(anchor, earlyAnchor)
@@ -408,6 +436,11 @@ private class LyricPlaybackTimeline(
             }
             LyricPlaybackFrame(active.toList(), anchor, anchorLines)
         }
+    }
+
+    fun nextBoundary(positionMs: Long): Long {
+        val found = times.binarySearch(positionMs)
+        return times.getOrElse(if (found >= 0) found + 1 else -found - 1) { Long.MAX_VALUE }
     }
 
     fun frameAt(positionMs: Long): LyricPlaybackFrame {

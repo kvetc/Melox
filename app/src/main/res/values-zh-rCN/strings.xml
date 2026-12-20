@@ -64,11 +64,18 @@
     <string name="playlist_sort_action">歌单排序</string>
     <string name="playlist_sort_custom">自定义</string>
     <string name="playlist_more_actions">歌单操作</string>
+    <string name="playlist_export">导出</string>
+    <string name="playlist_import">导入歌单</string>
+    <string name="playlist_export_txt_details">TXT信息</string>
+    <string name="playlist_export_success">歌单已导出</string>
+    <string name="playlist_export_failed">无法导出歌单</string>
+    <string name="playlist_import_result">已导入 %1$d/%2$d 首歌曲</string>
+    <string name="playlist_import_failed">无法导入歌单</string>
     <string name="playlist_add_collection">全部添加到歌单</string>
     <plurals name="playlist_song_count">
         <item quantity="other">%1$d 首歌曲</item>
     </plurals>
-    <plurals name="playlist_card_song_count">
+    <plurals name="short_song_count">
         <item quantity="other">%1$d首</item>
     </plurals>
 
@@ -235,6 +242,7 @@
     <string name="settings_haptic_feedback_summary">切换底栏页面时提供振动反馈</string>
     <string name="settings_section_other">其他</string>
     <string name="settings_section_playback">播放</string>
+    <string name="settings_playback_style_title">播放页样式</string>
     <string name="settings_audio_output_title">音频输出</string>
     <string name="settings_audio_focus_title">音频焦点</string>
     <string name="settings_audio_focus_summary">其他应用获取音频焦点时暂停播放，系统的多声音设置可能影响此功能</string>
@@ -249,6 +257,12 @@
     <string name="playback_speed_reset">恢复一倍速</string>
     <string name="playback_speed_title">播放速度</string>
     <string name="settings_playback_behavior_title">播放行为</string>
+    <string name="settings_playback_controls_section">播放控制</string>
+    <string name="settings_previous_track_restarts_title">上一首回到开头</string>
+    <string name="settings_previous_track_restarts_summary">播放超过5秒，点击上一首回到开头</string>
+    <string name="settings_start_from_beginning_title">启动后从头播放</string>
+    <string name="settings_start_from_beginning_summary">每次启动时，歌曲进度回到开头</string>
+    <string name="settings_notification_buttons_section">通知按钮</string>
     <string name="settings_auto_play_title">自动播放</string>
     <string name="settings_auto_play_summary">启动应用时自动继续播放上次的歌曲</string>
     <string name="settings_terminate_on_task_removed_title">从最近任务移除时终止应用</string>
@@ -261,8 +275,7 @@
     <string name="language_title">语言</string>
     <string name="language_follow_system">跟随系统</string>
     <string name="settings_default_home_title">默认主页</string>
-    <string name="settings_theme_settings_title">主题设置</string>
-    <string name="settings_theme_settings_summary">自定义外观</string>
+    <string name="settings_theme_settings_title">外观</string>
     <string name="settings_about_title">关于应用</string>
     <string name="backup_title">备份与恢复</string>
     <string name="backup_location">备份位置</string>
@@ -271,11 +284,12 @@
     <string name="backup_change_location">更改备份位置</string>
     <string name="backup_use_default_location">使用默认位置</string>
     <string name="backup_section">备份</string>
+    <string name="backup_summary">备份歌单、听歌统计、设置项</string>
     <string name="backup_restore_section">恢复</string>
     <string name="backup_restore_scope_title">选择恢复内容</string>
     <string name="backup_settings">设置项</string>
     <string name="backup_all">全部</string>
-    <string name="backup_restore_confirm_message">备份文件中的内容会覆盖所选的当前数据。</string>
+    <string name="backup_restore_confirm_message">备份文件中的内容会覆盖所选的当前数据</string>
     <string name="backup_saved">备份成功</string>
     <string name="backup_restored">恢复成功</string>
     <string name="backup_permission_denied">保存到 Download 文件夹需要存储权限。</string>
@@ -308,7 +322,8 @@
     <string name="settings_section_playback_interface">播放界面</string>
     <string name="settings_circular_artwork_title">圆形封面</string>
     <string name="settings_cover_shape_title">封面形状</string>
-    <string name="settings_cover_shape_default">自适应</string>
+    <string name="settings_playback_style_default">默认</string>
+    <string name="settings_allow_rectangular_artwork">允许长方形封面</string>
     <string name="settings_cover_shape_rounded">方形</string>
     <string name="settings_cover_shape_circle">圆形</string>
     <string name="settings_cover_shape_immersive">沉浸</string>
@@ -322,6 +337,9 @@
     <string name="settings_dynamic_flow_style_title">流光样式</string>
     <string name="settings_dynamic_flow_light">浅色流光</string>
     <string name="settings_dynamic_flow_dark">深色流光</string>
+    <string name="settings_immersive_background_style">背景样式</string>
+    <string name="settings_playback_color_light">浅色</string>
+    <string name="settings_playback_color_dark">深色</string>
     <string name="settings_dynamic_flow_adaptive">自适应</string>
     <string name="settings_dynamic_color_title">动态取色</string>
     <string name="settings_dynamic_color_summary">根据来源调整应用配色</string>
@@ -452,6 +470,7 @@
     <string name="track_transition_default">默认</string>
     <string name="track_transition_crossfade">交叉淡化</string>
     <string name="track_transition_smart">智能过渡</string>
+    <string name="track_transition_smart_repeat_one">单曲循环使用智能过渡</string>
     <string name="track_transition_duration">交叉淡化时长</string>
     <string name="track_transition_experimental">实验性功能</string>
     <string name="track_transition_seconds">%1$d 秒</string>
@@ -467,6 +486,9 @@
     <string name="playback_timer_confirm">确认</string>
     <string name="player_title_left_aligned">标题左对齐</string>
     <string name="lyrics_translation">歌词翻译</string>
+    <string name="lyrics_reading_auto">自动注音</string>
+    <string name="lyrics_reading_summary">自动显示日语罗马音与粤语注音</string>
+    <string name="lyrics_romanization_summary">显示歌词来源的罗马音</string>
     <string name="lyrics_romanization">显示罗马音</string>
     <string name="lyrics_size">歌词大小</string>
     <string name="lyrics_size_value">%1$dsp</string>
@@ -491,6 +513,14 @@
     <string name="lyrics_source_external">外置</string>
     <string name="lyrics_format_priority">歌词格式优先级</string>
     <string name="settings_lyrics_entry_title">歌词</string>
+    <string name="settings_content_title">内容</string>
+    <string name="settings_bottom_bar_management">底栏管理</string>
+    <string name="settings_bottom_bar_item_count">底栏选项数量</string>
+    <string name="settings_bottom_bar_item_count_value">%1$d项</string>
+    <string name="settings_bottom_bar_requires_home_or_settings">底栏至少保留首页或设置</string>
+    <string name="settings_bottom_bar_reorder">拖动排序</string>
+    <string name="settings_bottom_bar_move_up">上移</string>
+    <string name="settings_bottom_bar_move_down">下移</string>
     <string name="settings_lyrics_title">歌词</string>
     <string name="settings_custom_background_title">主界面背景</string>
     <string name="settings_background_choose_image">选择图片</string>
@@ -510,12 +540,22 @@
     <string name="lyrics_display_section">歌词显示</string>
     <string name="lyrics_desktop">桌面歌词</string>
     <string name="lyrics_desktop_edit">编辑桌面歌词</string>
+    <string name="lyrics_desktop_close">关闭桌面歌词</string>
     <string name="lyrics_desktop_lock">锁定桌面歌词</string>
     <string name="lyrics_desktop_text_color">文字颜色</string>
     <string name="lyrics_desktop_text_size">文字大小</string>
     <string name="lyrics_desktop_text_size_value">%1$d sp</string>
     <string name="lyrics_desktop_permission_unavailable">无法打开悬浮窗权限设置</string>
-    <string name="lyrics_artwork_page">封面页歌词</string>
+    <string name="lyrics_artwork_page">封面页迷你歌词</string>
+    <string name="lyrics_artwork_text_size">迷你歌词字号</string>
+    <string name="lyrics_notification">通知栏歌词</string>
+    <string name="lyrics_desktop_display">悬浮窗显示</string>
+    <string name="lyrics_desktop_display_always">总是</string>
+    <string name="lyrics_desktop_hide_on_player">播放界面隐藏</string>
+    <string name="lyrics_desktop_hide_in_app">应用内隐藏</string>
+    <string name="lyrics_desktop_hide_when_paused">暂停时隐藏</string>
+    <string name="lyrics_desktop_hide_without_lyrics">纯音乐或无歌词时隐藏</string>
+    <string name="settings_keep_player_screen_on">播放页保持屏幕唤醒</string>
     <string name="lyrics_artwork_page_summary">仅竖屏显示</string>
     <string name="song_menu_management">歌曲菜单管理</string>
     <string name="lyrics_editor_music_tag">音乐标签</string>

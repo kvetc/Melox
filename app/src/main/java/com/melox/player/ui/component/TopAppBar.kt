@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ internal fun TopAppBar(
     color: Color = MiuixTheme.colorScheme.surface,
     titleColor: Color = MiuixTheme.colorScheme.onSurface,
     subtitle: String = "",
+    subtitleColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: ScrollBehavior? = null,
@@ -37,7 +39,6 @@ internal fun TopAppBar(
     bottomContent: @Composable () -> Unit = {},
     glassTitleAlpha: (() -> Float)? = null,
     expandable: Boolean = true,
-    onTitleDoubleClick: (() -> Unit)? = null,
 ) {
     val backdrop = LocalGlassTopBackdrop.current
     if (com.melox.player.ui.usesMiuixSmallTopAppBar()) {
@@ -53,18 +54,24 @@ internal fun TopAppBar(
             defaultWindowInsetsPadding = defaultWindowInsetsPadding,
             bottomContent = bottomContent,
             glassTitleAlpha = glassTitleAlpha,
-            onTitleDoubleClick = onTitleDoubleClick,
         )
     } else {
         val searchExpanded = LocalGlassSearchPage.current?.isExpanded == true
         val indexTopBarHeight = LocalAlphabetIndexTopBarHeight.current
+        val titleScroll = rememberTopBarTitleScroll()
         val topInsets = WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.systemBars)
+        val titleContentModifier = Modifier
+            .glassSearchBarTransition(searchExpanded, LocalTopBarBlurSettings.current.blurEnabled) { 1f }
+            .stableTopAppBarContentInsets()
+            .doubleTapTitleToScroll(titleScroll, scrollBehavior) {
+                title.isNotEmpty() && (glassTitleAlpha?.invoke() ?: titleColor.alpha) > 0f
+            }
         GlassTopAppBar(
-            title = title, modifier = modifier.onTitleDoubleClick(onTitleDoubleClick), subtitle = subtitle,
+            title = title,
+            modifier = modifier,
+            subtitle = subtitle,
             expandable = expandable,
-            contentModifier = Modifier
-                .glassSearchBarTransition(searchExpanded, LocalTopBarBlurSettings.current.blurEnabled) { 1f }
-                .stableTopAppBarContentInsets(),
+            contentModifier = titleContentModifier,
             backdrop = backdrop, scrollBehavior = scrollBehavior,
             isContentScrolled = topBarContentScrolled(scrollBehavior),
             progressiveBlur = LocalTopBarBlurSettings.current.blurEnabled,
@@ -78,7 +85,7 @@ internal fun TopAppBar(
                 if (indexTopBarHeight == null) {
                     bottomContent()
                 } else {
-                    Box(Modifier.layout { measurable, constraints ->
+                    Box(Modifier.onSizeChanged { titleScroll?.bottomContentHeight = it.height }.layout { measurable, constraints ->
                         val bottom = measurable.measure(constraints)
                         // The native collapse range is the full large-title height.
                         val limit = scrollBehavior?.state?.heightOffsetLimit ?: 0f

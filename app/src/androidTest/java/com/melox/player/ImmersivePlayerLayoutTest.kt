@@ -60,6 +60,7 @@ import com.melox.player.model.LyricsFormat
 import com.melox.player.model.LyricsSource
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.ui.component.playback.WeightedCrossfadeFrame
+import com.melox.player.ui.component.playback.rememberImmersiveThumbnailReady
 import com.melox.player.ui.screen.playback.ArtworkBlend
 import com.melox.player.ui.screen.playback.LyricsView
 import com.melox.player.ui.screen.playback.ImmersiveArtworkBackdrops
@@ -454,6 +455,35 @@ class ImmersivePlayerLayoutTest {
     }
 
     @Test
+    fun miniPlayerThumbnailPreparesItsBackdropBeforeTheFullPlayerIsMeasured() {
+        val artwork = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.MAGENTA)
+        }
+        val backdrops = ImmersiveArtworkBackdrops(mutableStateOf(false))
+        val previewReady = CountDownLatch(1)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    activity.setContentView(ComposeView(activity).apply {
+                        setContent {
+                            if (rememberImmersiveThumbnailReady(artwork, backdrops)) {
+                                SideEffect { previewReady.countDown() }
+                            }
+                        }
+                    })
+                }
+                assertTrue(previewReady.await(5, TimeUnit.SECONDS))
+                scenario.onActivity {
+                    assertNull(backdrops.placement)
+                    assertEquals(IntSize(16, 16), backdrops[artwork]?.preview?.size)
+                }
+            }
+        } finally {
+            artwork.recycle()
+        }
+    }
+
+    @Test
     fun cachedSongRebuildsItsImmersiveBackdropBeforeItIsReusedAfterRotation() = runBlocking {
         val landscape = requireNotNull(immersiveRasterGeometry(Size(800f, 400f), Rect(0f, 0f, 400f, 400f), 44f))
         val portrait = requireNotNull(immersiveRasterGeometry(Size(400f, 800f), Rect(0f, 120f, 400f, 520f), 44f))
@@ -468,11 +498,13 @@ class ImmersivePlayerLayoutTest {
             assertEquals(IntSize(16, 16), preview.size)
             assertNull(backdrop.rasterFor(landscape))
 
-            backdrops.geometry = landscape
+            val landscapeFrame = Rect(0f, 0f, 400f, 400f)
+            backdrops.placement = ImmersiveArtworkPlacement(IntSize(800, 400), landscapeFrame, landscapeFrame, landscape)
             backdrops.prepare(cachedSong)
             assertEquals(landscape.size, backdrop.rasterFor(landscape)?.size)
 
-            backdrops.geometry = portrait
+            val portraitFrame = Rect(0f, 120f, 400f, 520f)
+            backdrops.placement = ImmersiveArtworkPlacement(IntSize(400, 800), portraitFrame, portraitFrame, portrait)
             assertNull(backdrop.rasterFor(portrait))
             assertEquals(preview, backdrop.preview)
             backdrops.prepare(cachedSong)
@@ -482,6 +514,25 @@ class ImmersivePlayerLayoutTest {
             assertEquals(IntSize(24, 48), backdrop.previewFor(portrait).size)
         } finally {
             cachedSong.recycle()
+        }
+    }
+
+    @Test
+    fun rectangularBackdropSamplesOuterArtworkInsteadOfTheCenterSquare() = runBlocking {
+        val artwork = Bitmap.createBitmap(300, 100, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.WHITE)
+            val paint = android.graphics.Paint().apply { color = android.graphics.Color.BLACK }
+            android.graphics.Canvas(this).drawRect(95f, 0f, 205f, 100f, paint)
+        }
+        try {
+            val square = ImmersiveArtworkBackdrops(mutableStateOf(false))
+            val rectangular = ImmersiveArtworkBackdrops(mutableStateOf(false), allowRectangular = true)
+            square.prepare(artwork, waitForRaster = false)
+            rectangular.prepare(artwork, waitForRaster = false)
+            assertTrue(requireNotNull(square.preparedPalette(artwork)).dark)
+            assertFalse(requireNotNull(rectangular.preparedPalette(artwork)).dark)
+        } finally {
+            artwork.recycle()
         }
     }
 
