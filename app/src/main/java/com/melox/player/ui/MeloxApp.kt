@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -115,6 +116,7 @@ import com.melox.player.model.BottomBarStyle
 import com.melox.player.model.normalizeCustomBackgroundDimPercent
 import com.melox.player.model.BottomBarTab
 import com.melox.player.model.VISIBLE_BOTTOM_BAR_TABS
+import com.melox.player.model.resolveSettingsEntryPage
 import com.melox.player.model.DynamicColorSource
 import com.melox.player.model.PlaybackBackgroundStyle
 import com.melox.player.model.usesDarkPlaybackBackground
@@ -422,18 +424,26 @@ fun MeloxApp(
         windowWidth
     }
     val visibleTabs = remember(settings.bottomBarOrder, settings.bottomBarItemCount) { settings.bottomBarOrder.take(settings.bottomBarItemCount) }
+    val rootPagerKey = remember(visibleTabs) { visibleTabs.map { it.name } }
+    val settingsEntryPage = resolveSettingsEntryPage(settings.settingsEntryPage, visibleTabs)
+    val settingsEntryVisible = settingsEntryPage != null && visibleTabs.none {
+        it == BottomBarTab.HOME || it == BottomBarTab.SETTINGS
+    }
     var lastRootTab by rememberSaveable { mutableStateOf(settings.defaultHomePage) }
-    val pagerState = key(visibleTabs) {
+    val pagerState = key(rootPagerKey) {
         rememberPagerState(
             initialPage = visibleTabs.indexOf(lastRootTab).takeIf { it >= 0 }
-                ?: visibleTabs.indexOf(settings.defaultHomePage),
+                ?: visibleTabs.indexOf(settings.defaultHomePage).takeIf { it >= 0 }
+                ?: 0,
             pageCount = { visibleTabs.size },
         )
     }
     var homeRecommendationGestureActive by remember { mutableStateOf(false) }
     val playerPagerState = key(pagerState) { rememberPlayerPagerState(pagerState) }
     LaunchedEffect(playerPagerState) {
-        snapshotFlow { visibleTabs[playerPagerState.selectedPage] }.collect { lastRootTab = it }
+        snapshotFlow { visibleTabs.getOrNull(playerPagerState.selectedPage) }.collect { tab ->
+            if (tab != null) lastRootTab = tab
+        }
     }
     var firstVisitedPage by remember(pagerState) { mutableIntStateOf(pagerState.currentPage) }
     var lastVisitedPage by remember(pagerState) { mutableIntStateOf(pagerState.currentPage) }
@@ -444,10 +454,12 @@ fun MeloxApp(
     val libraryPagerSelection = rememberPlayerPagerState(libraryPagerState)
     // A tab tap owns presentation until its scroll settles; swipes follow the visible page.
     val navigationPresentationPage = if (playerPagerState.isNavigating) playerPagerState.selectedPage else pagerState.currentPage
-    val navigationPresentationTab = visibleTabs[navigationPresentationPage]
+    val navigationPresentationTab = visibleTabs.getOrElse(navigationPresentationPage) {
+        visibleTabs.firstOrNull() ?: BottomBarTab.SONGS
+    }
     val homeRecommendations = rememberHomeRecommendations(
         tracks = uiState.tracks,
-        active = visibleTabs[playerPagerState.selectedPage] == BottomBarTab.HOME,
+        active = visibleTabs.getOrNull(playerPagerState.selectedPage) == BottomBarTab.HOME,
         blurEnabled = settings.blurEnabled,
         initialRecommendationCount = homeInitialRecommendationCount(
             recommendationViewportWidth,
@@ -540,9 +552,13 @@ fun MeloxApp(
     val frameRecordingGeneration = playerTransition.currentFrameRecordingGeneration
     var miniPlayerChrome by remember { mutableStateOf<MiniPlayerChrome?>(null) }
     var currentRoute by rememberSaveable { mutableStateOf(AppRoute.ROOT) }
-    var settingsOpenedFromHome by rememberSaveable { mutableStateOf(false) }
+    var settingsOpenedFromShortcut by rememberSaveable { mutableStateOf(false) }
+    fun openSettingsFromShortcut() {
+        settingsOpenedFromShortcut = true
+        currentRoute = AppRoute.SETTINGS_HOME
+    }
     LaunchedEffect(currentRoute) {
-        if (currentRoute == AppRoute.ROOT) settingsOpenedFromHome = false
+        if (currentRoute == AppRoute.ROOT) settingsOpenedFromShortcut = false
     }
     var showEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
     var returnToPlayerFromEqualizer by rememberSaveable(currentRoute) { mutableStateOf(false) }
@@ -680,7 +696,7 @@ fun MeloxApp(
         }
     }
     LaunchedEffect(pagerState.currentPage, currentRoute) {
-        if (visibleTabs[pagerState.currentPage] != BottomBarTab.SONGS || currentRoute != AppRoute.ROOT) {
+        if (visibleTabs.getOrNull(pagerState.currentPage) != BottomBarTab.SONGS || currentRoute != AppRoute.ROOT) {
             selectedSongUris = emptySet()
             songsSelectionMode = false
         }
@@ -701,7 +717,7 @@ fun MeloxApp(
     }
     BackHandler(
         enabled = !menuOwnsBack && songsSelectionMode && !songSearchVisible &&
-            visibleTabs[pagerState.currentPage] == BottomBarTab.SONGS &&
+            visibleTabs.getOrNull(pagerState.currentPage) == BottomBarTab.SONGS &&
             currentRoute == AppRoute.ROOT,
     ) {
         if (!menuOwnsBack) {
@@ -1045,10 +1061,14 @@ fun MeloxApp(
                 val section = standaloneSection ?: libraryPagerSelection.selectedPage.takeIf { split }
                 val overview = section == null
                 val sectionRoute = standaloneSection?.let(libraryRoutes::get)
+                val rootTab = when (sectionRoute) {
+                    AppRoute.ALBUMS -> BottomBarTab.ALBUMS
+                    AppRoute.ARTISTS -> BottomBarTab.ARTISTS
+                    AppRoute.FOLDERS -> BottomBarTab.FOLDERS
+                    else -> BottomBarTab.LIBRARY
+                }
                 val libraryPageActive = if (onBack == null) {
-                    currentRoute == AppRoute.ROOT && !showEqualizer &&
-                        if (sectionRoute == null) navigationPresentationTab == BottomBarTab.LIBRARY
-                        else navigationPresentationTab.standaloneRoute == sectionRoute
+                    currentRoute == AppRoute.ROOT && !showEqualizer && navigationPresentationTab == rootTab
                 } else currentRoute == sectionRoute
                 val canSearch = section == LIBRARY_ALBUMS_TAB_INDEX || section == LIBRARY_ARTISTS_TAB_INDEX
                 val librarySearchQuery = secondarySearchQuery[section ?: LIBRARY_ALBUMS_TAB_INDEX]
@@ -1092,6 +1112,8 @@ fun MeloxApp(
                                     stringResource(R.string.back),
                                 )
                             }
+                        } else if (settingsEntryVisible && settingsEntryPage == rootTab) {
+                            SettingsEntryButton(onClick = ::openSettingsFromShortcut)
                         }
                     },
                     outerPadding = outerPadding,
@@ -1389,6 +1411,8 @@ fun MeloxApp(
                 landscape = windowWidth > windowHeight,
                 bottomContentPadding = bottomPadding,
                 onBack = onBack,
+                showSettingsEntry = onBack == null && settingsEntryVisible && settingsEntryPage == BottomBarTab.PLAYLISTS,
+                onOpenSettings = ::openSettingsFromShortcut,
                 onCreatePlaylist = {
                     if (playlistState.loaded) {
                         playlistCreateRequest = PlaylistCreateRequest(
@@ -1473,25 +1497,32 @@ fun MeloxApp(
                 isRootPage = onBack == null,
                 hasAlphabetIndex = true,
                 navigationIcon = {
-                    SelectionNavigationIconAnimatedContent(
-                        selectionMode = songsSelectionMode,
-                        onCloseSelection = {
-                            selectedSongUris = emptySet()
-                            songsSelectionMode = false
-                        },
-                        defaultNavigationIcon = {
-                            if (onBack != null) {
-                                IconButton(onClick = onBack) {
-                                    Icon(navigationBackIcon(), stringResource(R.string.back))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onBack == null && settingsEntryVisible &&
+                            settingsEntryPage == BottomBarTab.SONGS && !songsSelectionMode
+                        ) {
+                            SettingsEntryButton(onClick = ::openSettingsFromShortcut)
+                        }
+                        SelectionNavigationIconAnimatedContent(
+                            selectionMode = songsSelectionMode,
+                            onCloseSelection = {
+                                selectedSongUris = emptySet()
+                                songsSelectionMode = false
+                            },
+                            defaultNavigationIcon = {
+                                if (onBack != null) {
+                                    IconButton(onClick = onBack) {
+                                        Icon(navigationBackIcon(), stringResource(R.string.back))
+                                    }
+                                } else {
+                                    ShufflePlayButton(
+                                        enabled = musicPresentation.items.isNotEmpty(),
+                                        onClick = { viewModel.shuffleTracks(musicPresentation.items) },
+                                    )
                                 }
-                            } else {
-                                ShufflePlayButton(
-                                    enabled = musicPresentation.items.isNotEmpty(),
-                                    onClick = { viewModel.shuffleTracks(musicPresentation.items) },
-                                )
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
                 },
                 actions = {
                     val toggleSearch = {
@@ -1616,7 +1647,9 @@ fun MeloxApp(
                     .overScrollHorizontal()
                     .trackFixedWallpaperMotion(),
                 userScrollEnabled = !(landscape && requestedBottomBarStyle == BottomBarStyle.GLASS) && rootPagerUserScrollEnabled(
-                    selectedTab = visibleTabs[playerPagerState.selectedPage],
+                    selectedTab = visibleTabs.getOrElse(playerPagerState.selectedPage) {
+                        visibleTabs.firstOrNull() ?: BottomBarTab.SONGS
+                    },
                     homeRecommendationGestureActive = homeRecommendationGestureActive,
                 ),
                 verticalAlignment = Alignment.Top,
@@ -1643,10 +1676,7 @@ fun MeloxApp(
                         hasAlphabetIndex = true,
                         actions = {
                             if (BottomBarTab.SETTINGS !in visibleTabs) {
-                                IconButton(onClick = {
-                                    settingsOpenedFromHome = true
-                                    currentRoute = AppRoute.SETTINGS_HOME
-                                }) {
+                                IconButton(onClick = ::openSettingsFromShortcut) {
                                     Icon(MiuixIcons.Symbol.Settings.toImageVector(), settingsTitle)
                                 }
                             }
@@ -1733,7 +1763,7 @@ fun MeloxApp(
             playlistParentRoute,
             selectedPlaylistId,
             standaloneLibraryParent,
-            settingsOpenedFromHome,
+            settingsOpenedFromShortcut,
         ) {
             val root = AppNavDestination(AppRoute.ROOT, depth = 0)
             val playlistStack = buildList {
@@ -1848,7 +1878,7 @@ fun MeloxApp(
                     ),
                 )
             }
-            if (settingsOpenedFromHome && currentRoute != AppRoute.ROOT && currentRoute != AppRoute.SETTINGS_HOME) {
+            if (settingsOpenedFromShortcut && currentRoute != AppRoute.ROOT && currentRoute != AppRoute.SETTINGS_HOME) {
                 listOf(root, AppNavDestination(AppRoute.SETTINGS_HOME, depth = 1)) +
                     destinations.drop(1).map { it.copy(depth = it.depth + 1) }
             } else destinations
@@ -1913,7 +1943,7 @@ fun MeloxApp(
                 currentRoute = when (currentRoute) {
                     AppRoute.ALBUM_DETAIL, AppRoute.ARTIST_DETAIL, AppRoute.FOLDER_DETAIL -> standaloneLibraryParent
                     AppRoute.SETTINGS_HOME -> AppRoute.ROOT
-                    else -> if (settingsOpenedFromHome) AppRoute.SETTINGS_HOME else AppRoute.ROOT
+                    else -> if (settingsOpenedFromShortcut) AppRoute.SETTINGS_HOME else AppRoute.ROOT
                 }
             }
             // Miuix consumes the pop synchronously before releasing predictive gesture ownership.
@@ -1951,7 +1981,7 @@ fun MeloxApp(
                 }
                 showEqualizer = false
                 returnToPlayerFromEqualizer = false
-                settingsOpenedFromHome = false
+                settingsOpenedFromShortcut = false
                 if (navBackStack.size > 1) navBackStack.subList(1, navBackStack.size).clear()
                 currentRoute = AppRoute.ROOT
             }
@@ -2019,7 +2049,7 @@ fun MeloxApp(
             val bottomSheetBackdrop = rememberBlurBackdrop(opaqueContent = opaqueRoot)
             val overlayBackdropConsumers = remember { mutableStateMapOf<Any, Unit>() }
         val useBottomSearch = requestedBottomBarStyle == BottomBarStyle.GLASS &&
-            !landscape && settings.bottomBarItemCount == 4
+            !landscape && settings.bottomBarItemCount <= 4
             // Overlay content is composed by the root popup host.
             CompositionLocalProvider(
                 LocalGlassMenus provides glassMenus,
@@ -2107,7 +2137,7 @@ fun MeloxApp(
                                         }
                                         showEqualizer = false
                                         returnToPlayerFromEqualizer = false
-                                        settingsOpenedFromHome = false
+                                        settingsOpenedFromShortcut = false
                                         currentRoute = target
                                     }
                                 }
@@ -2300,9 +2330,8 @@ fun MeloxApp(
                                             LocalSecondaryTopBar provides (route.route != AppRoute.ROOT),
                                         ) {
                                             if (route.route == AppRoute.ROOT) {
-                                                content(
-                                                    currentRootPadding,
-                                                )
+                                                // Replace the item provider together with its page count and keys.
+                                                key(rootPagerKey) { content(currentRootPadding) }
                                             } else {
                                                 val routeBottomPadding =
                                                     currentOuterPadding
@@ -2442,7 +2471,8 @@ fun MeloxApp(
                                                             scrollBehavior = MiuixScrollBehavior(),
                                                             onBack = navigateBack,
                                                             onBottomBarOrderChange = viewModel::setBottomBarOrder,
-                            onBottomBarItemCountChange = viewModel::setBottomBarItemCount,
+                                                            onBottomBarItemCountChange = viewModel::setBottomBarItemCount,
+                                                            onSettingsEntryPageChange = viewModel::setSettingsEntryPage,
                                                             onShowMusicTagEditorChange =
                                                                 viewModel::setShowMusicTagEditor,
                                                             onShowLyricoEditorChange =
@@ -3320,6 +3350,16 @@ private fun playerSheetArtworkIsOffscreen(
         artworkBounds = transition.overlayFullArtworkBounds,
         viewportBounds = transition.fullPlayerBounds,
     )
+
+@Composable
+private fun SettingsEntryButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            MiuixIcons.Symbol.Settings.toImageVector(),
+            stringResource(R.string.navigation_settings),
+        )
+    }
+}
 
 @SuppressLint("InlinedApi")
 internal fun requiredAudioPermission(sdkInt: Int = Build.VERSION.SDK_INT): String =
