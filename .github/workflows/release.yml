@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-kvetc\.[0-9]+$ ]]; then
-            echo "::error::Tag must look like v2.1.0-kvetc.1"
+            echo "::error::Tag must look like v2.1.1-kvetc.2"
             exit 1
           fi
           upstream_version="${version%%-kvetc.*}"

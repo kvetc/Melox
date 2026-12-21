@@ -118,6 +118,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melox.player.model.LYRIC_INTERLUDE_HIGHLIGHT_GRACE_MS
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import com.melox.player.model.LyricsTranslationLanguage
 import com.melox.player.model.LyricAnimationMode
 import com.melox.player.model.LyricInterlude
@@ -867,6 +868,7 @@ internal fun LyricsView(
         if (index == centeredWaitingIndex) waitAnchorFromNextTop else measuredFirstLineBottom(index)
     var isUserBrowsingLyrics by remember(document) { mutableStateOf(initialBrowseAnchor != null) }
     var placedWaitingIndex by remember(document) { mutableStateOf<Int?>(null) }
+    var lyricsOverscrollOffset by remember(document) { mutableFloatStateOf(0f) }
     fun precedingRowShift(index: Int, waitingIndex: Int?): Int =
         if (waitingIndex != null && index < waitingIndex) waitHeightPx else 0
     val focusLineIndex = playbackFrame.value.anchorIndex
@@ -1384,6 +1386,7 @@ internal fun LyricsView(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
+                .overScrollVertical(onOffsetChanged = { lyricsOverscrollOffset = it })
                 .graphicsLayer {
                     alpha = if (hasPositionedInitialFocus) 1f else 0f
                 }
@@ -1400,6 +1403,7 @@ internal fun LyricsView(
                         }
                     },
                 contentPadding = listContentPadding,
+                overscrollEffect = null,
             ) {
                 itemsIndexed(
                     items = document.lines,
@@ -1603,19 +1607,22 @@ internal fun LyricsView(
                         val text = lyricLayoutText(original)
                         val shaped = textMeasurer.measure(text.text, normalTextStyle,
                             constraints = Constraints(maxWidth = width), overflow = TextOverflow.Visible)
-                        val firstRow = paragraphClusters(shaped, original, text.layoutOffsets).asSequence()
-                            .filter { it.row == 0 && it.bounds.width > 0f && original.substring(it.range).isNotBlank() }
-                            .take(3).map { it.bounds.center.x }.toList()
                         val fontSizePx = normalTextStyle.fontSize.toPx()
-                        val desiredDiameter = lyricWaitingDotSizeSp(normalTextStyle.fontSize.value).sp.toPx()
+                        val desiredDiameter =
+                            (lyricWaitingDotSizeSp(normalTextStyle.fontSize.value) + 2f).sp.toPx()
                         val rtl = shaped.getParagraphDirection(0) == ResolvedTextDirection.Rtl
                         val endAligned = nextAlignment == LyricAlignment.END
                         val left = shaped.getLineLeft(0)
                         val right = shaped.getLineRight(0)
-                        val cellWidth = minOf(fontSizePx, width / 3f)
-                        val advance = if (rtl || endAligned && firstRow.size < 3) -cellWidth else cellWidth
-                        val firstCell = if (rtl) right - cellWidth * 0.5f else left + cellWidth * 0.5f
-                        val centers = lyricWaitingDotCenters(firstRow, firstCell, advance)
+                        val advance = lyricWaitingDotAdvancePx(fontSizePx)
+                            .coerceAtMost(width / 3f)
+                            .let { if (rtl || endAligned) -it else it }
+                        val firstCell = if (advance < 0f) {
+                            right + advance * 0.5f
+                        } else {
+                            left + advance * 0.5f
+                        }
+                        val centers = lyricWaitingDotCenters(emptyList(), firstCell, advance)
                         val firstCenter = centers.min()
                         val lastCenter = centers.max()
                         val maxDiameter = minOf(desiredDiameter, waitHeightPx * 0.5f,
@@ -1628,7 +1635,8 @@ internal fun LyricsView(
                             val next = layout.visibleItemsInfo.firstOrNull { it.index == nextIndex }
                                 ?: return@onDrawBehind
                             val reserve = (layout.viewportSize.height - size.height) / 2f
-                            val top = next.offset - layout.viewportStartOffset - reserve + rowMotion.offset(nextIndex)
+                            val top = next.offset - layout.viewportStartOffset - reserve +
+                                rowMotion.offset(nextIndex) + lyricsOverscrollOffset
                             val time = lyricTimeProvider()
                             val transition = waitingDots.transition?.takeIf { it.incoming == waiting }
                             val visibility = minOf(waiting.visibility(time), transition?.enterAlpha() ?: 1f)

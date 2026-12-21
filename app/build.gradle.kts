@@ -48,7 +48,7 @@ val appVersionCode = providers.gradleProperty("melox.versionCode")
     .get()
 val appVersionName = providers.gradleProperty("melox.versionName")
     .orElse(
-        "2.1.0-kvetc." + ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
+        "2.1.1-kvetc." + ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
             .format(DateTimeFormatter.ofPattern("yyMMddHHmm")),
     )
     .get()
